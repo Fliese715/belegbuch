@@ -148,6 +148,7 @@ button, input, select { font: inherit; color: inherit; }
 .btn.cta { flex: 1 1 100%; min-height: 56px; font-size: 17px; font-weight: 600; letter-spacing: 0.01em; box-shadow: 0 2px 0 rgba(0,0,0,0.18), 0 6px 14px rgba(15,107,99,0.28); }
 .btn.cta:active { transform: translateY(1px); box-shadow: none; }
 .btn.cta.armed { background: var(--warn); border-color: var(--warn); color: var(--surface); }
+.tools .btn.armed { white-space: normal; text-align: left; }
 .btn.danger.armed { background: var(--bad); border-color: var(--bad); color: var(--surface); }
 .btn.small { min-height: 36px; padding: 0 12px; font-size: 14px; }
 .btn:disabled { opacity: 0.55; cursor: default; }
@@ -4125,6 +4126,46 @@ textarea { width: 100%; padding: 10px 12px; background: var(--surface); border: 
     await closeSheet(false);
     toast('Als versendet markiert');
   }
+  /** Was beim Löschen eines Angebots mit weg kann: die Baustelle, wenn sie nur für dieses Angebot angelegt wurde
+   * (Status „Anfrage“, sonst nichts dran), und der Kunde, wenn er keine andere Baustelle und kein anderes Angebot hat. */
+  function angOrphans(x) {
+    var out = { a: null, k: null }, a = x.auftragId && auftrag(x.auftragId);
+    if (a && a.kind === 'kunde' && (a.status || 'Anfrage') === 'Anfrage' && !(a.aufmass && (a.aufmass.rows || []).length) && !(a.photos || []).length &&
+      !state.data.angebote.some(function (g) { return g.id !== x.id && g.auftragId === a.id; }) &&
+      !state.data.rechnungen.some(function (r) { return r.auftragId === a.id; }) &&
+      !state.data.belege.some(function (b) { return b.orderId === a.id; }) &&
+      !state.data.auftraege.some(function (o) { return o.forId === a.id; }) &&
+      !state.data.termine.some(function (t) { return t.auftragId === a.id; }) &&
+      !state.data.dokumente.some(function (d) { return d.auftragId === a.id; })) out.a = a;
+    var k = kundeByName(x.name || (a && a.party)), n = k ? String(k.name).trim().toLowerCase() : '';
+    if (k && out.a && !state.data.auftraege.some(function (o) { return o.id !== out.a.id && String(o.party || '').trim().toLowerCase() === n; }) &&
+      !state.data.angebote.some(function (g) { return g.id !== x.id && String(g.name || '').trim().toLowerCase() === n; }) &&
+      !state.data.rechnungen.some(function (r) { return String(r.name || '').trim().toLowerCase() === n; })) out.k = k;
+    return out;
+  }
+  var angDelArm = null;
+  async function angListDel(btn) {
+    var x = state.data.angebote.find(function (g) { return g.id === btn.dataset.id; }); if (!x) return;
+    var re = state.data.rechnungen.find(function (r) { return r.angebotId === x.id && r.status && r.status !== 'Entwurf'; });
+    if (re) { toast('Geht nicht: Rechnung ' + (re.nr || '') + ' ist aus diesem Angebot gestellt'); return; }
+    var o = angOrphans(x);
+    if (angDelArm !== x.id) {
+      angDelArm = x.id; btn.classList.add('armed');
+      btn.textContent = 'Wirklich löschen?' + (o.a ? ' Auch Baustelle „' + o.a.title + '“' + (o.k ? ' und Kunde „' + o.k.name + '“' : '') : '');
+      setTimeout(function () { if (angDelArm === x.id) { angDelArm = null; if (btn.isConnected) { btn.classList.remove('armed'); btn.textContent = 'Löschen'; } } }, 6000);
+      return;
+    }
+    angDelArm = null;
+    try {
+      var drafts = state.data.rechnungen.filter(function (r) { return r.angebotId === x.id && (!r.status || r.status === 'Entwurf'); });
+      for (var i = 0; i < drafts.length; i++) await patch('rechnungen', drafts[i].id, { angebotId: '' });
+      await removeDoc('angebote', x.id);
+      if (o.a) await removeDoc('auftraege', o.a.id);
+      if (o.k) await removeDoc('kunden', o.k.id);
+      if (!DB) { saveLocal(); render(); }
+      toast(x.nr + ' gelöscht' + (o.a ? ' – mit Baustelle' + (o.k ? ' und Kunde' : '') : ''));
+    } catch (e) { toast('Löschen hat nicht geklappt'); }
+  }
   async function delAng(btn) {
     if (!draft.id) return;
     if (!draft.confirm) { draft.confirm = true; btn.textContent = 'Wirklich löschen?'; btn.classList.add('armed'); return; }
@@ -4316,7 +4357,8 @@ var XS = [20, 29, 120, 138, 154, 172, 190], top = y - 4;
         '<div class="tools"><select data-astatus="' + esc(x.id) + '" aria-label="Status von ' + esc(x.nr) + '">' + options(ANG_STAT, x.status) + '</select><span class="badge ' + cls + '">' + esc(x.status) + '</span>' +
         (x.valid && x.status === 'Versendet' && x.valid < today() ? '<span class="badge bad">abgelaufen</span>' : '') +
         '<button type="button" class="btn small primary ang-pdfbtn" data-act="ang-view" data-id="' + esc(x.id) + '">PDF ansehen' + (x.status === 'Entwurf' ? ' & senden' : '') + '</button>' +
-        (x.status !== 'Abgelehnt' ? '<button type="button" class="btn small" data-act="ang-to-re" data-id="' + esc(x.id) + '">' + (angReOf(x) ? 'Rechnung ' + esc(angReOf(x)) : 'In Rechnung übernehmen') + '</button>' : '') + '</div></article>';
+        (x.status !== 'Abgelehnt' ? '<button type="button" class="btn small" data-act="ang-to-re" data-id="' + esc(x.id) + '">' + (angReOf(x) ? 'Rechnung ' + esc(angReOf(x)) : 'In Rechnung übernehmen') + '</button>' : '') +
+        '<button type="button" class="btn small danger" data-act="ang-listdel" data-id="' + esc(x.id) + '">Löschen</button></div></article>';
     }).join('');
   }
 
@@ -4855,6 +4897,7 @@ var XS = [20, 29, 120, 138, 154, 172, 190], top = y - 4;
       else if (act === 'ang-pdf') pdfAngFile();
       else if (act === 'ang-copy') copyMail();
       else if (act === 'ang-del') delAng(a);
+      else if (act === 'ang-listdel') angListDel(a);
       else if (act === 'goto-angebote') setTab('angebote');
       else if (act === 'goto-rechnungen') setTab('rechnungen');
       else if (act === 'rechnung') { var er = latestRechnung(a.dataset.id); if (er) openRechnung(er.id); else openRechnung(null, a.dataset.id); }

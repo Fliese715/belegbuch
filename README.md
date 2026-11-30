@@ -124,6 +124,8 @@ App öffnen: https://fliese715.github.io/belegbuch/
   Betrag auch, wenn er im PDF-Text vor „Gesamtbetrag“ steht; die eigene Adresse wird auch als „Kirchstr.“ erkannt.
 - **Beleg-PDF ansehen:** PDFs von Belegen und Ordnern zeichnet die App selbst (pdf.js, Seiten als Bilder), weil
   Android-Browser PDFs im Rahmen nicht zeigen; pdf.js liegt im Offline-Speicher der installierten App.
+- **Angebot in der Liste löschen:** Knopf „Löschen“ auf jeder Karte (zweimal tippen); nur dafür angelegte Baustelle („Anfrage“, sonst leer)
+  und Kunde ohne andere Vorgänge gehen mit; gesperrt, wenn eine Rechnung daraus gestellt ist.
 - **Beleg-Datei von Claude laden:** Knopf in „Kosten & Fahrten“; übernimmt nur Belege + Foto, markiert sie „Geladen am … · bitte prüfen“
   (Feld `geladen`), bis sie gespeichert werden; Hinweis in „Termine & Erledigen“; kein Doppel bei gleicher ID.
 - **Aufmaß → Rechnung:** Knopf „In Rechnung übernehmen“ im Aufmaß: offener Rechnungsentwurf bekommt die Mengen,

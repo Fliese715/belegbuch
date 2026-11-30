@@ -16,7 +16,7 @@ const { chromium } = require('playwright');
       { id: 'g2', auftragId: 'b2', nr: 'A-2026-002', name: 'Meier', title: 'Bad', date: '2026-11-21', status: 'Versendet', ckind: 'privat', vat: 19, positions: [], _t: 1 }]));
   });
   await page.goto(APP + '#angebote'); await page.reload(); await page.waitForSelector('[data-act="ang-listdel"]');
-  assert(/^2 Angebote: 1 Entwurf 0,00\s€ · 1 wartet auf Antwort 0,00\s€$/.test((await page.textContent('#angeboteSum')).trim()), 'Kopfzeile nach Status: ' + await page.textContent('#angeboteSum'));
+  assert(await page.isHidden('#angeboteSum'), 'keine Kopfzeile über der Angebotsliste');
   const btn = '[data-act="ang-listdel"][data-id="g1"]';
   await page.click(btn);
   assert(/Wirklich löschen\? Auch Baustelle „Testbad“ und Kunde „Test Kunde“/.test(await page.textContent(btn)) && await page.isHidden('#sheet'), 'erster Tipp fragt nach und nennt, was mitgeht (öffnet nicht das Angebot)');

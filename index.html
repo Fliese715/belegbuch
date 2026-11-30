@@ -580,9 +580,7 @@ textarea { width: 100%; padding: 10px 12px; background: var(--surface); border: 
     </section>
     <section id="v-angebote" hidden>
       <div class="seg" role="group" aria-label="Rechnungen oder Angebote" style="margin-bottom:12px"><button type="button" data-act="tab" data-tab="rechnungen" aria-pressed="false"><b>Rechnungen</b></button><button type="button" data-act="tab" data-tab="angebote" aria-pressed="true"><b>Angebote</b></button></div>
-      <div class="listbar">
-        <span class="sum" id="angeboteSum"></span>
-      </div>
+      <span id="angeboteSum" hidden></span>
       <div class="list" id="angeboteList"></div>
     </section>
     <section id="v-ordner" hidden>
@@ -4345,13 +4343,6 @@ var XS = [20, 29, 120, 138, 154, 172, 190], top = y - 4;
     var el = $('#angeboteList'), note = stateNote();
     if (note) { el.innerHTML = note; $('#angeboteSum').textContent = ''; return; }
     var rows = state.data.angebote.slice().sort(function (a, b) { return (b.date || '').localeCompare(a.date || '') || (b.nr || '').localeCompare(a.nr || ''); });
-    // Kopfzeile: nur Gruppen, die es gibt – Betrag wie auf den Karten (privat brutto, Firma netto)
-    var shown = function (x) { var c = calcAng(x); return x.ckind === 'privat' ? c.gross : c.net2; };
-    var parts = [['Entwurf', 'Entwurf', 'Entwürfe'], ['Versendet', 'wartet auf Antwort', 'warten auf Antwort'], ['Angenommen', 'angenommen', 'angenommen'], ['Abgelehnt', 'abgelehnt', 'abgelehnt']].map(function (g) {
-      var xs = rows.filter(function (x) { return (x.status || 'Entwurf') === g[0]; }); if (!xs.length) return '';
-      return xs.length + ' ' + (xs.length === 1 ? g[1] : g[2]) + ' <span class="num">' + money(sum(xs, shown)) + '</span>';
-    }).filter(Boolean);
-    $('#angeboteSum').innerHTML = rows.length + (rows.length === 1 ? ' Angebot' : ' Angebote') + (parts.length ? ': ' + parts.join(' · ') : '');
     if (!rows.length) { el.innerHTML = '<div class="empty">Noch keine Angebote. Tippe oben auf „+ Angebot“ – oder öffne unter „Baustellen & Material“ eine Baustelle und tippe dort auf „Angebot“.</div>'; return; }
     el.innerHTML = rows.map(function (x) {
       var cls = x.status === 'Angenommen' ? 'good' : x.status === 'Abgelehnt' ? 'bad' : x.status === 'Entwurf' ? 'warn' : '';

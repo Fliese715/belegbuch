@@ -1,4 +1,4 @@
-// Startmenü: 10 Kacheln (eigene Kachel „Aufmaß“), Zähler, Zurück-Knopf und Zurück-Taste des Geräts (Verlauf).
+// Startmenü: 11 Kacheln (Notizen, Aufmaß (eigene Kachel „Aufmaß“), Zähler, Zurück-Knopf und Zurück-Taste des Geräts (Verlauf).
 const APP = 'file://' + require('path').resolve(__dirname, '../index.html');
 const { chromium } = require('playwright');
 (async () => {
@@ -8,7 +8,7 @@ const { chromium } = require('playwright');
   const assert = (ok, msg) => { console.log((ok ? 'ok   ' : 'FALSCH ') + msg); if (!ok) process.exitCode = 1; };
   await page.goto(APP); await page.waitForSelector('.mtile');
   const tiles = await page.$$eval('#menuGrid .mtile b', t => t.map(x => x.textContent.replace(/­/g, '')));
-  assert(tiles.length === 10 && tiles[0] === 'Termine & Erledigen' && tiles[3] === 'Aufmaß' && tiles[9] === 'Datensicherung', 'Menü mit 10 Kacheln, „Aufmaß“ nach „Baustellen & Material“, „Termine & Erledigen“ zuerst, „Datensicherung“ zuletzt');
+  assert(tiles.length === 11 && tiles[0] === 'Termine & Erledigen' && tiles[1] === 'Notizen' && tiles[4] === 'Aufmaß' && tiles[10] === 'Datensicherung', 'Menü mit 11 Kacheln, „Notizen“ an zweiter Stelle, „Aufmaß“ nach „Baustellen & Material“, „Termine & Erledigen“ zuerst, „Datensicherung“ zuletzt');
   assert(await page.isHidden('#backBtn') && await page.isHidden('#fab'), 'im Menü kein Zurück-Knopf und kein +');
   await page.click('.mtile[data-tab="belege"]');
   assert(await page.textContent('#pageTitle') === 'Kosten & Fahrten' && await page.isVisible('#backBtn') && await page.isVisible('#fab'), 'Kachel öffnet „Kosten & Fahrten“ mit Zurück-Knopf und +');

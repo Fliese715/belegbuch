@@ -164,6 +164,12 @@ canvas.sig { display: block; width: 100%; max-width: 420px; height: 130px; backg
 .nk td.num { text-align: right; white-space: nowrap; padding-left: 12px; }
 .nk tr.sum td { font-weight: 600; }
 .timer-on { background: var(--warn-soft); color: var(--warn); border-color: var(--warn); }
+.importbar { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin: 0 0 12px; }
+.importbar .hint { flex: 1 1 220px; min-width: 0; margin: 0; }
+.importbar #belegImportMsg { flex-basis: 100%; color: var(--ink); font-weight: 600; }
+.badge.info { background: var(--accent-soft, var(--surface-2)); color: var(--accent); border-color: var(--accent); }
+.row.geladen { border-left: 4px solid var(--accent); }
+.geladen-note { border: 1px solid var(--accent); border-radius: 10px; padding: 8px 12px; margin: 0 0 12px; color: var(--accent); font-weight: 600; }
 .badge.good { background: var(--good-soft); color: var(--good); border-color: transparent; }
 .badge.warn { background: var(--warn-soft); color: var(--warn); border-color: transparent; }
 .badge.bad { background: var(--bad-soft); color: var(--bad); border-color: transparent; }
@@ -545,6 +551,12 @@ textarea { width: 100%; padding: 10px 12px; background: var(--surface); border: 
         <select id="fb-cat" aria-label="Kategorie"></select>
         <p class="hint wide" id="fb-note" hidden></p>
         <label class="check wide" id="fb-nophoto-wrap" hidden><input type="checkbox" id="fb-nophoto"> Nur Belege ohne Foto</label>
+      </div>
+      <div class="importbar">
+        <label class="btn" for="belegImport">Beleg-Datei von Claude laden</label>
+        <input type="file" id="belegImport" accept=".json,application/json" hidden>
+        <span class="hint">Für Dateien „ffh-beleg-….json“ aus dem Chat. Geladene Belege sind farbig markiert, bis du sie geprüft und gespeichert hast.</span>
+        <p class="hint" id="belegImportMsg" role="status" hidden></p>
       </div>
       <div class="listbar">
         <span class="sum" id="belegeSum"></span>
@@ -1495,6 +1507,37 @@ textarea { width: 100%; padding: 10px 12px; background: var(--surface); border: 
     try { await saveFile(SYNC_NAME, await packText(true), 'application/json'); syncNote(stamp() + ' (Datei gespeichert)'); markBackup(); toast('Abgleich-Datei gespeichert'); }
     catch (e) { if (!e || e.code !== 'declined') toast('Speichern ging nicht'); }
   }
+  /** Beleg-Datei aus dem Chat (Format wie Abgleich/Sicherung): nur Belege + ihre Dateien übernehmen,
+   * jeden neuen Beleg mit „geladen“ markieren (bis zum Speichern). Andere Daten der Datei bleiben unberührt. */
+  async function belegImport(f) {
+    var msg = $('#belegImportMsg'); if (!f) return;
+    msg.hidden = false;
+    try {
+      var file = await unpack(await f.text());
+      var rows = ((file.data || {}).belege || []).filter(function (d) { return d && d.id; });
+      if (!rows.length) { msg.textContent = 'In dieser Datei ist kein Beleg.'; return; }
+      var ids = {}; rows.forEach(function (d) { if (d.photoId) ids[d.photoId] = 1; });
+      var files = {}; Object.keys(file.files || {}).forEach(function (k) { if (ids[k]) files[k] = file.files[k]; });
+      if (Object.keys(files).length) await importFiles(files);
+      var neu = [], da = [];
+      for (var i = 0; i < rows.length; i++) {
+        var d = rows[i];
+        if (state.data.belege.some(function (x) { return x.id === d.id; })) { da.push(d); continue; }
+        var o = Object.assign({}, d, { geladen: today(), _t: Date.now() }); delete o.id;
+        if (mode !== 'local' && o.photoId) {
+          var fx = files[o.photoId]; delete o.photoId;
+          if (fx && fx.b64 && ASSETS) { try { o.photoId = await storeFile(new Blob([unb64(fx.b64)], { type: fx.type || 'image/jpeg' }), fx.name || ''); } catch (e2) { delete o.photoKind; } } else delete o.photoKind;
+        }
+        await persist('belege', d.id, o); neu.push(d);
+      }
+      if (!DB) { saveLocal(); render(); }
+      var line = function (d) { return (d.vendor || 'Beleg') + ' vom ' + fdate(d.date) + ' über ' + money(Number(d.gross) || 0); };
+      msg.textContent = (neu.length ? (neu.length === 1 ? 'Geladen: ' : neu.length + ' Belege geladen: ') + neu.map(line).join('; ') + '. Farbig markiert – bitte prüfen.' : '') +
+        (da.length ? (neu.length ? ' ' : '') + (da.length === 1 ? 'Schon vorhanden, nicht doppelt angelegt: ' : da.length + ' schon vorhanden, nicht doppelt angelegt: ') + da.map(line).join('; ') + '.' : '');
+      if (neu.length) { state.fb.month = 'all'; state.fb.q = ''; if ($('#fb-q')) $('#fb-q').value = ''; renderBelege(); }
+      toast(neu.length ? (neu.length === 1 ? 'Beleg geladen' : neu.length + ' Belege geladen') : 'Beleg war schon da');
+    } catch (e) { msg.textContent = e && e.code === 'bad' ? 'Das ist keine Beleg-Datei von FFH Bau und Büro.' : unpackErr(e); }
+  }
   async function syncLoad(f) {
     if (!f) return;
     try { var n = await syncMerge(await f.text()); syncNote(stamp() + ' (Datei geladen)'); $('#syncMsg').textContent = syncMsg(n) + ' Speichere jetzt die Abgleich-Datei, damit das andere Gerät deinen Stand bekommt.'; toast('Abgleich-Datei geladen'); }
@@ -1585,6 +1628,8 @@ textarea { width: 100%; padding: 10px 12px; background: var(--surface); border: 
 
     var todo = '', bd = backupDue(), rt = runningTimer();
     if (rt) todo += '<button type="button" data-act="timer" data-id="' + esc(rt.id) + '"><span>Zeit läuft: ' + esc(rt.title) + ' seit ' + clock(Number(rt.timer)) + '</span><span class="badge warn">■ Stoppen</span></button>';
+    var gel = state.data.belege.filter(function (b) { return b.geladen; }).length;
+    if (gel) todo += '<button type="button" data-act="tab" data-tab="belege"><span>' + (gel === 1 ? '1 geladener Beleg' : gel + ' geladene Belege') + ' noch nicht geprüft</span><span class="badge info">Prüfen</span></button>';
     if (bd) todo += '<button type="button" data-act="goto-backup"><span>' + esc(bd) + '</span><span class="badge warn">Sichern</span></button>';
     if (late.length) todo += '<button type="button" data-act="goto-late"><span>' + late.length + (late.length === 1 ? ' Auftrag ist überfällig' : ' Aufträge sind überfällig') + '</span><span class="badge bad">Ansehen</span></button>';
     var toBill = A.filter(function (a) { return a.kind === 'kunde' && a.status === 'Abgenommen'; });
@@ -1666,13 +1711,14 @@ textarea { width: 100%; padding: 10px 12px; background: var(--surface); border: 
       var fo = b.photoId && fileSrc(b.photoId) ? ' data-act="file-open" data-id="' + esc(b.photoId) + '" data-kind="' + esc(b.photoKind || 'img') + '" data-label="' + esc('Beleg ' + (b.vendor || '')) + '" title="Beleg anzeigen"' : '';
       var thumb = b.photoId ? (b.photoKind === 'pdf' || b.photoKind === 'xml' ? '<span class="thumb pdf"' + fo + '>' + (b.photoKind === 'xml' ? 'XML' : 'PDF') + '</span>' : (fileSrc(b.photoId) ? '<img class="thumb" alt="Beleg anzeigen" loading="lazy"' + fo + ' src="' + esc(fileSrc(b.photoId)) + '">' : '<span class="thumb pdf">Foto</span>')) : (b.photoData ? '<img class="thumb" alt="" src="' + esc(b.photoData) + '">' : '');
       var ord = b.orderId && om[b.orderId];
-      return '<article class="row" tabindex="0" role="button" data-edit="belege:' + esc(b.id) + '">' + thumb +
+      return '<article class="row' + (b.geladen ? ' geladen' : '') + '" tabindex="0" role="button" data-edit="belege:' + esc(b.id) + '">' + thumb +
         '<div class="main"><div class="vendor">' + esc(b.vendor) + '</div>' +
         '<div class="meta">' + fdate(b.date) + ' · ' + esc(b.cat) + ' · ' + esc(b.pay) + '</div>' +
         (b.vaddr ? '<div class="meta">' + esc(b.vaddr) + '</div>' : '') +
         (b.place || b.km ? '<div class="meta">' + (b.place ? esc(b.place) : '') + (b.place && b.km ? ' · ' : '') + (b.km ? fmtQ(b.km) + ' km gefahren' + (b.back === false ? ' (nur Hinfahrt)' : ' (inkl. Rückfahrt nach Hause)') : '') + '</div>' : '') +
         (ord ? '<div class="meta">Baustelle: ' + esc(ord.title) + '</div>' : '') +
         (!b.photoId && !b.photoData ? '<div class="meta"><span class="badge warn">Foto fehlt</span></div>' : '') +
+        (b.geladen ? '<div class="meta"><span class="badge info">Geladen am ' + fdate(b.geladen) + ' · bitte prüfen</span></div>' : '') +
         '</div><div class="amt"><div class="num">' + money(b.gross) + '</div><div class="sub">' + (b.vat || 0) + ' % MwSt</div></div></article>';
     }).join('');
   }
@@ -2761,6 +2807,7 @@ textarea { width: 100%; padding: 10px 12px; background: var(--surface); border: 
     var v = b || { date: today(), vendor: '', gross: '', vat: 19, cat: CATS[0], pay: PAYS[0], orderId: '', note: '' };
     showSheet(
       '<h2 id="sheetTitle">' + (b ? 'Beleg bearbeiten' : 'Neuer Beleg') + '</h2>' +
+      (b && b.geladen ? '<p class="geladen-note">Aus einer Beleg-Datei geladen am ' + fdate(b.geladen) + '. Bitte mit dem Foto vergleichen und speichern – dann ist er geprüft.</p>' : '') +
       '<form id="form" novalidate>' +
       '<div class="field photofirst"><span class="lbl">Beleg-Foto</span><div id="photoBox"></div></div>' +
       '<div class="grid2"><div class="field"><label for="f-date">Datum</label><input id="f-date" type="date" value="' + esc(v.date) + '"></div>' +
@@ -4916,6 +4963,7 @@ var XS = [20, 29, 120, 138, 154, 172, 190], top = y - 4;
     }
   });
   document.addEventListener('change', function (e) { if (e.target && e.target.id === 'backupFile') { var bf = e.target.files && e.target.files[0]; restorePick(bf).then(function () { e.target.value = ''; }); } });
+  document.addEventListener('change', function (e) { if (e.target && e.target.id === 'belegImport') { var bf = e.target.files && e.target.files[0]; belegImport(bf).then(function () { e.target.value = ''; }); } });
   document.addEventListener('change', function (e) { if (e.target && e.target.id === 'syncFile') { var f = e.target.files && e.target.files[0]; syncLoad(f).then(function () { e.target.value = ''; }); } });
   document.addEventListener('change', async function (e) {
     var t = e.target;

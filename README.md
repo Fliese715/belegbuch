@@ -124,6 +124,8 @@ App öffnen: https://fliese715.github.io/belegbuch/
   Betrag auch, wenn er im PDF-Text vor „Gesamtbetrag“ steht; die eigene Adresse wird auch als „Kirchstr.“ erkannt.
 - **Beleg-PDF ansehen:** PDFs von Belegen und Ordnern zeichnet die App selbst (pdf.js, Seiten als Bilder), weil
   Android-Browser PDFs im Rahmen nicht zeigen; pdf.js liegt im Offline-Speicher der installierten App.
+- **Senden über Webmail (Laptop):** Firma & Einstellungen → „E-Mail auf diesem Gerät“ (localStorage belegbuch:ui-mail: gmx, webde,
+  tonline, gmail). „Senden“ speichert das PDF, öffnet das Postfach im neuen Tab und zeigt Empfänger/Betreff/Text zum Kopieren.
 - **Abgleich mit Rückfrage:** Bevor der Abgleich Einträge löscht, zeigt er sie und fragt „Entfernen“/„Behalten“; behaltene
   bekommen einen neuen Zeitstempel und kehren beim nächsten Abgleich aufs andere Gerät zurück.
 - **Freistellungsbescheinigung § 48b:** in Firma & Einstellungen hinterlegen (settings/freistellung: fileId, until, sent);

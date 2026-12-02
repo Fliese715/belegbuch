@@ -175,6 +175,11 @@ canvas.sig { display: block; width: 100%; max-width: 420px; height: 130px; backg
 .todo button.vip { border: 2px solid var(--bad, #c0392b); }
 .syncask { border: 2px solid var(--bad); border-radius: 12px; padding: 10px 14px; }
 .syncask ul { margin: 6px 0; padding-left: 18px; }
+.mailbox { border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; margin: 8px 0 0; }
+.mailbox ol { margin: 4px 0 8px; padding-left: 20px; }
+.mailrow { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 4px 0; }
+.mailrow .lbl { width: 56px; color: var(--muted); }
+.mailrow .val { flex: 1 1 160px; min-width: 0; overflow-wrap: anywhere; }
 .badge.good { background: var(--good-soft); color: var(--good); border-color: transparent; }
 .badge.warn { background: var(--warn-soft); color: var(--warn); border-color: transparent; }
 .badge.bad { background: var(--bad-soft); color: var(--bad); border-color: transparent; }
@@ -629,6 +634,7 @@ textarea { width: 100%; padding: 10px 12px; background: var(--surface); border: 
   <div class="viewer-h"><h2 id="viewerT"></h2><button type="button" class="btn small" data-act="viewer-close">Schließen</button></div>
   <div class="viewer-b" id="viewerBody"></div>
   <p class="hint" id="viewerMsg" style="margin:8px 0 0"></p>
+  <div class="mailbox" id="viewerMail" hidden></div>
   <label class="check" id="viewerFb" hidden style="margin:6px 0 0"><input type="checkbox" id="fbWith" checked> Freistellungsbescheinigung (§ 48b) mitschicken – neuer Geschäftskunde</label>
   <div class="actions"><button type="button" class="btn" id="viewerShare" data-act="viewer-share" hidden>Mit anderer App öffnen</button><button type="button" class="btn cta" id="viewerSave" data-act="viewer-save">Auf dem Gerät speichern</button>
     <button type="button" class="btn" id="viewerMark" data-act="viewer-mark" hidden>Als versendet markieren</button><button type="button" class="btn primary" id="viewerSend" data-act="viewer-send" hidden>Senden</button><button type="button" class="btn primary" id="viewerIssue" data-act="viewer-issue" hidden>✓ Rechnung jetzt stellen</button></div>
@@ -1275,10 +1281,10 @@ textarea { width: 100%; padding: 10px 12px; background: var(--surface); border: 
     var ok = await drawPdf(blob, $('#viewerBody'));
     if (!ok && viewing && viewing.url === url) { $('#viewerBody').innerHTML = '<iframe title="PDF-Anzeige" src="' + esc(url) + '"></iframe>'; $('#viewerMsg').textContent = 'Bleibt die Fläche leer, speichere das PDF und öffne es auf dem Gerät.'; }
     if (viewing && viewing.issue) $('#viewerMsg').textContent = 'Vorschau mit der Nummer, die die Rechnung beim Stellen bekommt. Stimmt alles, tippe auf „Rechnung jetzt stellen“ – danach lässt sie sich nicht mehr ändern. Sonst schließen und korrigieren.';
-    else if (viewing && viewing.reId) { var rg = state.data.rechnungen.find(function (x) { return x.id === viewing.reId; }); $('#viewerMsg').textContent = (rg && rg.email ? 'Senden an ' + rg.email + '. ' : 'Beim Kunden ist keine E-Mail-Adresse eingetragen. ') + (canShare ? '„Senden“ öffnet die Auswahl (E-Mail, WhatsApp …) mit dem PDF als Anhang.' : '„Senden“ speichert das PDF und öffnet deine E-Mail – hänge die Datei dort an.'); }
+    else if (viewing && viewing.reId) { var rg = state.data.rechnungen.find(function (x) { return x.id === viewing.reId; }); $('#viewerMsg').textContent = (rg && rg.email ? 'Senden an ' + rg.email + '. ' : 'Beim Kunden ist keine E-Mail-Adresse eingetragen. ') + (canShare ? '„Senden“ öffnet die Auswahl (E-Mail, WhatsApp …) mit dem PDF als Anhang.' : WEBMAIL[mailWeb()] ? '„Senden“ speichert das PDF und öffnet ' + WEBMAIL[mailWeb()].name + ' – Empfänger, Betreff und Text kannst du dann kopieren.' : '„Senden“ speichert das PDF und öffnet deine E-Mail – hänge die Datei dort an.'); }
     var fbx = viewing && (viewing.reId ? state.data.rechnungen.find(function (x) { return x.id === viewing.reId; }) : viewing.angId ? state.data.angebote.find(function (x) { return x.id === viewing.angId; }) : null);
     $('#viewerFb').hidden = !(fbx && fb48Needed(fbx, !!viewing.reId)); if ($('#fbWith')) $('#fbWith').checked = true;
-    if (viewing && viewing.angId) { var ag = state.data.angebote.find(function (x) { return x.id === viewing.angId; }); $('#viewerMsg').textContent = (ag && ag.email ? 'Senden an ' + ag.email + '. ' : 'Beim Kunden ist keine E-Mail-Adresse eingetragen. ') + (canShare ? '„Senden“ öffnet die Auswahl (E-Mail, WhatsApp …) mit dem PDF als Anhang.' : '„Senden“ speichert das PDF und öffnet deine E-Mail – hänge die Datei dort an.'); }
+    if (viewing && viewing.angId) { var ag = state.data.angebote.find(function (x) { return x.id === viewing.angId; }); $('#viewerMsg').textContent = (ag && ag.email ? 'Senden an ' + ag.email + '. ' : 'Beim Kunden ist keine E-Mail-Adresse eingetragen. ') + (canShare ? '„Senden“ öffnet die Auswahl (E-Mail, WhatsApp …) mit dem PDF als Anhang.' : WEBMAIL[mailWeb()] ? '„Senden“ speichert das PDF und öffnet ' + WEBMAIL[mailWeb()].name + ' – Empfänger, Betreff und Text kannst du dann kopieren.' : '„Senden“ speichert das PDF und öffnet deine E-Mail – hänge die Datei dort an.'); }
   }
   async function angView(id) {
     var x = state.data.angebote.find(function (g) { return g.id === id; }); if (!x) return;
@@ -1318,6 +1324,29 @@ textarea { width: 100%; padding: 10px 12px; background: var(--surface); border: 
     var o = Object.assign({}, f, { sent: sent }); delete o.id;
     try { await persist('settings', 'freistellung', o); } catch (e) { /* bleibt offen */ }
   }
+  /* ---------- Senden über Webmail (Laptop) ----------
+   * Gerätebezogen (localStorage belegbuch:ui-mail): '' = E-Mail-Programm (mailto), sonst Webmail-Dienst. */
+  var WEBMAIL = {
+    gmx: { name: 'GMX', url: 'https://navigator.gmx.net/' },
+    webde: { name: 'WEB.DE', url: 'https://navigator.web.de/' },
+    tonline: { name: 'T-Online', url: 'https://email.t-online.de/' },
+    gmail: { name: 'Gmail', url: 'https://mail.google.com/', compose: function (to, su, body) { return 'https://mail.google.com/mail/?view=cm&fs=1&to=' + encodeURIComponent(to) + '&su=' + encodeURIComponent(su) + '&body=' + encodeURIComponent(body); } }
+  };
+  function mailWeb() { try { return localStorage.getItem('belegbuch:ui-mail') || ''; } catch (e) { return ''; } }
+  function mailBox(to, sub, body, svc, files, url) {
+    var box = $('#viewerMail'); if (!box) return;
+    window.__mailParts = { to: to, sub: sub, body: body };
+    var row = function (k, label, v) { return '<div class="mailrow"><span class="lbl">' + label + '</span><span class="val">' + esc(v || '–') + '</span>' + (v ? '<button type="button" class="btn small" data-act="mail-copy" data-k="' + k + '">Kopieren</button>' : '') + '</div>'; };
+    box.innerHTML = '<p><b>' + (svc ? 'So sendest du über ' + esc(svc) + ':' : 'Falls sich kein E-Mail-Programm öffnet:') + '</b></p><ol>' +
+      (svc ? '<li>' + esc(svc) + ' hat sich in einem neuen Tab geöffnet' + (url ? ' (sonst <a href="' + esc(url) + '" target="_blank" rel="noopener">hier öffnen</a>)' : '') + '. Dort „E-Mail schreiben“.</li>' : '<li>Dein Webmail öffnen und „E-Mail schreiben“. Unter „Firma & Einstellungen“ kannst du GMX o. Ä. einstellen.</li>') +
+      '<li>Empfänger, Betreff und Text hier kopieren und einfügen.</li><li>Als Anhang aus „Downloads“: <b>' + esc(files) + '</b>.</li><li>Absenden.</li></ol>' +
+      row('to', 'An', to) + row('sub', 'Betreff', sub) + row('body', 'Text', body.length > 80 ? body.slice(0, 78) + '…' : body);
+    box.hidden = false;
+  }
+  async function mailCopy(k) {
+    var p = window.__mailParts || {}, v = p[k] || '';
+    try { await navigator.clipboard.writeText(v); toast({ to: 'Empfänger', sub: 'Betreff', body: 'Text' }[k] + ' kopiert'); } catch (e) { toast('Kopieren ging nicht – bitte von Hand markieren'); }
+  }
   async function viewerSend() {
     if (!viewing || !(viewing.angId || viewing.reId)) return;
     var isRe = !!viewing.reId, x = isRe ? state.data.rechnungen.find(function (g) { return g.id === viewing.reId; }) : state.data.angebote.find(function (g) { return g.id === viewing.angId; }); if (!x) return;
@@ -1334,8 +1363,19 @@ textarea { width: 100%; padding: 10px 12px; background: var(--surface); border: 
     if (shared) { if (isRe) toast(RE_LABEL[reType(x)] + ' ' + (x.nr || '') + ' geteilt'); else await angMarkSent(x.id); closeViewer(); return; }
     try { await saveFile(viewing.name, viewing.blob, 'application/pdf'); } catch (e) { if (e && e.code === 'declined') return; }
     if (fbF) { try { await saveFile(fbF.name, fbF, fbF.type); await fb48Mark(x.name); } catch (e) { fbF = null; } }
+    var wm = WEBMAIL[mailWeb()];
+    if (wm) {
+      // Webmail (GMX, WEB.DE …): Postfach im neuen Tab öffnen, Empfänger/Betreff/Text zum Kopieren anbieten
+      var wurl = wm.compose ? wm.compose(x.email || '', m.sub, m.body) : wm.url;
+      try { window.open(wurl, '_blank', 'noopener'); } catch (e) { }
+      mailBox(x.email || '', m.sub, m.body, wm.name, viewing.name + (fbF ? ' und ' + fbF.name : ''), wurl);
+      $('#viewerMsg').textContent = '';
+      if (!isRe && x.status === 'Entwurf') $('#viewerMark').hidden = false;
+      return;
+    }
     var href = 'mailto:' + encodeURIComponent(x.email || '') + '?subject=' + encodeURIComponent(m.sub) + '&body=' + encodeURIComponent(m.body);
     try { var w = window.open(href, '_blank'); if (!w) location.href = href; } catch (e) { try { location.href = href; } catch (e2) { } }
+    mailBox(x.email || '', m.sub, m.body, '', viewing.name + (fbF ? ' und ' + fbF.name : ''), '');
     $('#viewerMsg').textContent = 'PDF gespeichert (' + viewing.name + (fbF ? ' und ' + fbF.name : '') + '). Im E-Mail-Programm ' + (fbF ? 'beide Dateien' : 'die Datei') + ' anhängen und absenden' + (x.email ? '' : ' – die Adresse des Kunden fehlt noch') + '. Danach hier bestätigen. Öffnet sich keine E-Mail, kopiere die Adresse ' + (x.email || '') + ' von Hand.';
     if (!isRe && x.status === 'Entwurf') $('#viewerMark').hidden = false;
   }
@@ -1356,7 +1396,7 @@ textarea { width: 100%; padding: 10px 12px; background: var(--surface); border: 
   }
   function closeViewer() {
     if (viewing && viewing.own) { try { URL.revokeObjectURL(viewing.url); } catch (e) { } }
-    viewing = null; $('#viewerBody').innerHTML = ''; $('#viewer').hidden = true; $('#viewerFb').hidden = true;
+    viewing = null; $('#viewerBody').innerHTML = ''; $('#viewer').hidden = true; $('#viewerFb').hidden = true; $('#viewerMail').hidden = true;
   }
   async function viewerSave() {
     if (!viewing) return;
@@ -3488,6 +3528,9 @@ textarea { width: 100%; padding: 10px 12px; background: var(--surface); border: 
     });
     h += '</div><div class="field"><label for="s-land">Bundesland (für Feiertage)</label><select id="s-land">' + Object.keys(LAENDER).map(function (k) { return '<option value="' + k + '"' + (k === land() ? ' selected' : '') + '>' + LAENDER[k] + '</option>'; }).join('') + '</select></div>' +
       '<label class="check"><input type="checkbox" id="s-klein"' + (f.kleinunt ? ' checked' : '') + '> Kleinunternehmer (§ 19 UStG, keine Umsatzsteuer)</label>' +
+      '<h3 class="section-h">E-Mail auf diesem Gerät</h3><div class="field"><label for="s-mailweb">Rechnungen und Angebote senden über</label><select id="s-mailweb">' +
+        [['', 'E-Mail-Programm / Teilen-Menü (Handy)']].concat(Object.keys(WEBMAIL).map(function (k) { return [k, WEBMAIL[k].name + ' im Browser']; })).map(function (o) { return '<option value="' + o[0] + '"' + (mailWeb() === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') +
+        '</select><p class="hint" style="margin:4px 0 0">Gilt nur für dieses Gerät. Am Handy bleibt das Teilen-Menü (z. B. GMX-App), wenn es das gibt.</p></div>' +
       '<h3 class="section-h">Freistellungsbescheinigung (§ 48b EStG)</h3>' + fb48Html() +
       '<h3 class="section-h">Meine Strecken</h3>' +
       '<p class="hint" style="margin-bottom:6px">Deine echten Entfernungen, einfache Fahrt ab Zuhause. Eine Zeile je Ort, zum Beispiel „Stralsund = 11“. Diese Werte gehen allen Schätzungen vor. Hin und zurück rechnet die App selbst.</p>' +
@@ -3535,6 +3578,7 @@ textarea { width: 100%; padding: 10px 12px; background: var(--surface); border: 
     } catch (e) { toast(e && e.code === 'nofiles' ? 'Dateien gehen hier nicht – nimm die installierte App' : 'Speichern ging nicht'); }
   }
   async function saveSettings() {
+    try { localStorage.setItem('belegbuch:ui-mail', val('s-mailweb') || ''); } catch (e) { /* nur Komfort */ }
     var fbu = val('s-fb48until'), fbo = fb48();
     if ((fbo.fileId || fbu) && fbu !== (fbo.until || '')) { var fo = Object.assign({}, fbo, { until: fbu }); delete fo.id; try { await persist('settings', 'freistellung', fo); } catch (e) { /* bleibt */ } }
     var firma = {};
@@ -5064,6 +5108,7 @@ var XS = [20, 29, 120, 138, 154, 172, 190], top = y - 4;
     if (a) {
       var act = a.dataset.act;
       if (act === 'note-add') { noteAdd(); return; }
+      if (act === 'mail-copy') { mailCopy(a.dataset.k); return; }
       if (act === 'fb48-view') { var fb = fb48(); if (fb.fileId) openFile(fb.fileId, /pdf/.test(fb.type) ? 'pdf' : 'img', 'Freistellungsbescheinigung'); return; }
       if (act === 'note-pdf') { notePdf(a.dataset.id); return; }
       if (act === 'calc-open') { calcOpen(); return; }

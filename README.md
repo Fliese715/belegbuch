@@ -146,6 +146,7 @@ App öffnen: https://fliese715.github.io/belegbuch/
 - **Angebot in der Liste löschen:** Knopf „Löschen“ auf jeder Karte (zweimal tippen); nur dafür angelegte Baustelle („Anfrage“, sonst leer)
   und Kunde ohne andere Vorgänge gehen mit; gesperrt, wenn eine Rechnung daraus gestellt ist.
 - **Beleg-Datei von Claude laden:** Knopf in „Kosten & Fahrten“; übernimmt nur Belege + Foto, markiert sie „Geladen am … · bitte prüfen“
+- **Fahrten-Datei / Dieselkosten:** Rechnungs-Datei kann geschätzte Fahrten (Strecke, Anzahl, Hinweis „geschätzt“) bei Baustellen ohne Fahrten nachtragen; Verbrauch (l/100 km) und Dieselpreis in „Firma und Preise“, Diesel-Liter und -Kosten in Nachkalkulation und Jahresübersicht.
   (Feld `geladen`), bis sie gespeichert werden; Hinweis in „Termine & Erledigen“; kein Doppel bei gleicher ID.
 - **Aufmaß → Rechnung:** Knopf „In Rechnung übernehmen“ im Aufmaß: offener Rechnungsentwurf bekommt die Mengen,
   sonst neue Rechnung (Preise aus dem Angebot der Baustelle, sonst Preisliste).

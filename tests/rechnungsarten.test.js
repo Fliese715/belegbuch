@@ -30,15 +30,15 @@ const days = n => { const d = new Date(); d.setDate(d.getDate() + n); return d.t
   await nav(page, 'auftraege'); await page.click('#auftraegeList article:has-text("Bad EG") [data-act="abschlag"]'); await page.waitForSelector('#angBody');
   await page.click('[data-act="re-issue"]'); assert(/Betrag des Abschlags/.test(await page.textContent('#formErr')), 'Abschlag ohne Betrag wird abgelehnt');
   await page.click('#sheet [data-act="cancel"]');
-  const t1 = await abschlag('1000'); assert(new RegExp('Abschlagsrechnung R-' + Y + '-001').test(t1), 'erste Abschlagsrechnung: ' + t1);
-  const t2 = await abschlag('500'); assert(new RegExp('Abschlagsrechnung R-' + Y + '-002').test(t2), 'zweite Abschlagsrechnung: ' + t2);
+  const t1 = await abschlag('1000'); assert(new RegExp('Abschlagsrechnung 1-1\\. ' + Y).test(t1), 'erste Abschlagsrechnung: ' + t1);
+  const t2 = await abschlag('500'); assert(new RegExp('Abschlagsrechnung 1-2\\. ' + Y).test(t2), 'zweite Abschlagsrechnung: ' + t2);
   assert(/2 Abschlagsrechnungen · 1\.785,00/.test(await card()) && /Schlussrechnung/.test(await card()), 'Karte: 2 Abschläge 1.785,00 €, Knopf „Schlussrechnung“');
   // Schlussrechnung
   await page.click('#auftraegeList article:has-text("Bad EG") [data-act="rechnung"]'); await page.waitForSelector('#angTotals');
   const tot = (await page.textContent('#angTotals')).replace(/\s+/g, ' ');
-  assert(/Neue Schlussrechnung/.test(await page.textContent('#sheetTitle')) && /abzüglich Abschlagsrechnung R-\d{4}-001.*-1\.190,00.*abzüglich Abschlagsrechnung R-\d{4}-002.*-595,00.*Noch zu zahlen\s*595,00/.test(tot), 'Schlussrechnung zieht beide Abschläge ab: ' + tot.slice(-150));
+  assert(/Neue Schlussrechnung/.test(await page.textContent('#sheetTitle')) && /abzüglich Abschlagsrechnung 1-1\. \d{4}.*-1\.190,00.*abzüglich Abschlagsrechnung 1-2\. \d{4}.*-595,00.*Noch zu zahlen\s*595,00/.test(tot), 'Schlussrechnung zieht beide Abschläge ab: ' + tot.slice(-150));
   await issue(); const sr = (await page.textContent('#sheetTitle')).replace(/\s+/g, ' ');
-  assert(new RegExp('Schlussrechnung R-' + Y + '-003').test(sr), 'Schlussrechnung gestellt: ' + sr);
+  assert(new RegExp('Schlussrechnung 1-3\\. ' + Y).test(sr), 'Schlussrechnung gestellt: ' + sr);
   assert(/über 595,00\s€/.test(await page.inputValue('#mailBody')), 'E-Mail-Text nennt den Restbetrag');
   await page.click('#sheet [data-act="cancel"]');
   assert(!/data-act="abschlag"/.test(await page.innerHTML('#auftraegeList article:has-text("Bad EG")')), 'nach der Schlussrechnung kein Abschlag-Knopf mehr');
@@ -46,20 +46,20 @@ const days = n => { const d = new Date(); d.setDate(d.getDate() + n); return d.t
   assert(/2\.380,00/.test(await page.textContent('#tiles .tile[data-go="inv"]')), 'Übersicht: offen 1.190 + 595 + 595 = 2.380,00 €');
   // Storno des zweiten Abschlags
   await nav(page, 'rechnungen');
-  await page.click('#rechnungenList article:has-text("-002") [data-act="re-storno-list"]'); await page.waitForTimeout(300);
+  await page.click('#rechnungenList article:has-text("1-2. ") [data-act="re-storno-list"]'); await page.waitForTimeout(300);
   await page.click('[data-act="re-storno"]'); await page.waitForFunction(() => /Stornorechnung/.test(document.querySelector('#sheetTitle').textContent));
   const st = (await page.textContent('#sheetTitle')).replace(/\s+/g, ' ');
-  assert(new RegExp('Stornorechnung R-' + Y + '-004').test(st) && /-595,00/.test(await page.textContent('#angTotals')), 'Stornorechnung mit eigener Nummer und -595,00 €: ' + st);
+  assert(new RegExp('Stornorechnung 2\\. ' + Y).test(st) && /-595,00/.test(await page.textContent('#angTotals')), 'Stornorechnung mit eigener Nummer und -595,00 €: ' + st);
   assert(!(await page.$('[data-act="re-storno"]')), 'Stornorechnung selbst lässt sich nicht stornieren');
   const data = await page.evaluate(() => JSON.parse(localStorage.getItem('belegbuch:rechnungen')).map(x => [x.nr, x.type || 'rechnung', x.status, x.stornoNr || x.stornoOfNr || ''].join(':')).sort().join(' '));
-  assert(data === `R-${Y}-001:abschlag:Gestellt: R-${Y}-002:abschlag:Storniert:R-${Y}-004 R-${Y}-003:schluss:Gestellt: R-${Y}-004:storno:Storno:R-${Y}-002`, 'Datenstand: ' + data);
+  assert(data === `1-1. ${Y}:abschlag:Gestellt: 1-2. ${Y}:abschlag:Storniert:2. ${Y} 1-3. ${Y}:schluss:Gestellt: 2. ${Y}:storno:Storno:1-2. ${Y}`, 'Datenstand: ' + data);
   await page.click('#sheet [data-act="cancel"]');
-  assert(/Stornorechnung/.test(await page.textContent('#rechnungenList article:has-text("-004")')), 'Liste kennzeichnet die Stornorechnung');
+  assert(/Stornorechnung/.test(await page.locator('#rechnungenList article').filter({ hasText: /^\s*2\. \d{4}/ }).textContent()), 'Liste kennzeichnet die Stornorechnung');
   // Mahnwesen an der Schlussrechnung (Firmenkunde)
   const setRe = fn => page.evaluate(([fn]) => { const r = JSON.parse(localStorage.getItem('belegbuch:rechnungen')); const x = r.find(y => y.type === 'schluss'); new Function('x', fn)(x); localStorage.setItem('belegbuch:rechnungen', JSON.stringify(r)); }, [fn]);
   await setRe(`x.due = '${days(-5)}'`); await page.reload(); await page.waitForSelector('#backupInfo', { state: 'attached' });
   await nav(page, 'erledigen');
-  assert(/R-\d{4}-003 · Bau GmbH: Zahlungserinnerung fällig/.test(await page.textContent('#todo')), 'Zu erledigen: Zahlungserinnerung fällig');
+  assert(/1-3\. \d{4} · Bau GmbH: Zahlungserinnerung fällig/.test(await page.textContent('#todo')), 'Zu erledigen: Zahlungserinnerung fällig');
   await page.click('#todo [data-act="re-open"]'); await page.waitForSelector('#mahnBox');
   let mb = (await page.textContent('#mahnBox')).replace(/\s+/g, ' ');
   assert(/Zahlungserinnerung fällig/.test(mb) && !/Mahngebühr/.test(mb) && /Zu zahlen bis .*595,00/.test(mb), 'Zahlungserinnerung ohne Gebühr, 595,00 €');
@@ -70,23 +70,23 @@ const days = n => { const d = new Date(); d.setDate(d.getDate() + n); return d.t
   assert(/Die nächste Stufe ist ab dem/.test(await page.textContent('#mahnBox')), 'nächste Stufe erst nach Ablauf der neuen Frist');
   await page.click('#sheet [data-act="cancel"]');
   await setRe(`x.mahn[0].due = '${days(-1)}'`); await page.reload(); await page.waitForSelector('#backupInfo', { state: 'attached' });
-  await nav(page, 'rechnungen'); await page.click('#rechnungenList article:has-text("-003") .vendor'); await page.waitForSelector('#mahnBox');
+  await nav(page, 'rechnungen'); await page.click('#rechnungenList article:has-text("1-3. ") .vendor'); await page.waitForSelector('#mahnBox');
   mb = (await page.textContent('#mahnBox')).replace(/\s+/g, ' ');
   assert(/1\. Mahnung fällig/.test(mb) && /Mahngebühr\s*2,50/.test(mb) && /597,50/.test(mb), '1. Mahnung: 2,50 € Gebühr, 597,50 €');
   await page.check('#mahnPausch'); await page.waitForTimeout(100);
   assert(/Verzugspauschale.*40,00.*637,50/.test((await page.textContent('#mahnBox')).replace(/\s+/g, ' ')), 'mit 40 € Pauschale: 637,50 €');
   await page.click('[data-act="mahn-new"]'); await page.waitForTimeout(300); await page.click('#sheet [data-act="cancel"]');
   await setRe(`x.mahn[1].date = '${days(-30)}'; x.mahn[1].due = '${days(-20)}'`); await page.reload(); await page.waitForSelector('#backupInfo', { state: 'attached' });
-  await nav(page, 'rechnungen'); await page.click('#rechnungenList article:has-text("-003") .vendor'); await page.waitForSelector('#mahnBox');
+  await nav(page, 'rechnungen'); await page.click('#rechnungenList article:has-text("1-3. ") .vendor'); await page.waitForSelector('#mahnBox');
   mb = (await page.textContent('#mahnBox')).replace(/\s+/g, ' ');
   assert(/2\. Mahnung fällig/.test(mb) && /Kosten aus früheren Mahnungen\s*42,50/.test(mb) && /Verzugszinsen 10,52 % p\. a\. für 30 Tage\s*5,14/.test(mb) && /645,14/.test(mb) && !/Verzugspauschale verlangen/.test(mb), '2. Mahnung: frühere Kosten 42,50 €, 10,52 % für 30 Tage = 5,14 €, gesamt 645,14 €, Pauschale nicht doppelt: ' + mb.slice(-260));
   assert(/gerichtliche Mahnverfahren/.test(await page.inputValue('#mahnTextIn')), 'Text der 2. Mahnung kündigt das Mahnverfahren an');
   await page.click('[data-act="mahn-new"]'); await page.waitForTimeout(300);
   assert(/Alle Mahnstufen sind verschickt/.test(await page.textContent('#mahnBox')) && (await page.$$('#mahnBox [data-act="mahn-pdf"]')).length === 3, 'nach drei Stufen: Hinweis und drei PDF-Knöpfe');
   await page.click('#sheet [data-act="cancel"]');
-  assert(/2\. Mahnung/.test(await page.textContent('#rechnungenList article:has-text("-003")')), 'Liste zeigt die letzte Mahnstufe');
+  assert(/2\. Mahnung/.test(await page.textContent('#rechnungenList article:has-text("1-3. ")')), 'Liste zeigt die letzte Mahnstufe');
   // Nachkalkulation nimmt die Schlussrechnung (Gesamtleistung netto 2.000 €)
   await nav(page, 'auftraege'); await page.click('#auftraegeList article:has-text("Bad EG") .vendor'); await page.waitForSelector('#nkBox');
-  assert(/Schlussrechnung R-\d{4}-003\)\s*2\.000,00/.test(await page.textContent('#nkBox')), 'Nachkalkulation: Erlös aus der Schlussrechnung 2.000,00 €');
+  assert(/Schlussrechnung 1-3\. \d{4}\)\s*2\.000,00/.test(await page.textContent('#nkBox')), 'Nachkalkulation: Erlös aus der Schlussrechnung 2.000,00 €');
   console.log('Fehler: ' + (errs.join('|') || 'keine')); await b.close();
 })();

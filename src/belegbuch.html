@@ -1,3 +1,4 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <title>FFH Bau und Büro</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
@@ -1311,7 +1312,7 @@ textarea { width: 100%; padding: 10px 12px; background: var(--surface); border: 
   /** „Rechnung stellen“: erst prüfen, dann Vorschau mit der künftigen Nummer; gestellt wird im Vorschaufenster. */
   function reIssuePreview(btn) {
     var A = draft.a, msg = reCheck(A, true); if (msg) return formErr(msg);
-    var P = JSON.parse(JSON.stringify(A)); P.nr = nextReNr(); P.status = 'Gestellt'; P.issuedAt = today();
+    var P = JSON.parse(JSON.stringify(A)); P.nr = nextReNr(P); P.status = 'Gestellt'; P.issuedAt = today();
     var blob = pdfAng(P, setting('firma'), true, P.annex && P.amSnap ? P.amSnap : null);
     if (!blob) { issueRe(btn); return; } // ohne PDF-Bibliothek (offline): Bestätigung wie bisher am Knopf
     viewPdf(blob, RE_LABEL[reType(P)] + '-' + safeName(P.nr) + '.pdf', 'Vorschau ' + RE_LABEL[reType(P)] + ' ' + P.nr, { issue: true });
@@ -4531,7 +4532,7 @@ var XS = [20, 29, 120, 138, 154, 172, 190], top = y - 4;
    * Abschlag: abNr = laufende Nummer je Baustelle. Schluss: deduct = [{id, nr, date, net, vat, gross}]
    * = gestellte Abschläge, die abgezogen werden. Storno: eigene Rechnung mit eigener Nummer und
    * negativen Mengen; stornoOf/stornoOfNr verweisen auf das Original, das den Status 'Storniert' und
-   * stornoBy/stornoNr bekommt. Alle Arten teilen sich die Nummernfolge R-JJJJ-NNN.
+   * stornoBy/stornoNr bekommt. Alle Arten teilen sich eine Nummernfolge (nextReNr).
    * Mahnwesen: rechnungen.mahn = [{lvl 0|1|2, date, due, open, fee, rate, days, interest, pausch, total, text}].
    * Verzugszinsen erst ab dem Tag nach der 1. Mahnung (§ 286 BGB: Verzug sicher erst durch Mahnung),
    * Zinssatz Basiszins + 5 (Privatkunde) bzw. + 9 Prozentpunkte (Firma), 40-€-Pauschale nur bei Firmen. */
@@ -4539,7 +4540,7 @@ var XS = [20, 29, 120, 138, 154, 172, 190], top = y - 4;
   var RE_LABEL = { rechnung: 'Rechnung', abschlag: 'Abschlagsrechnung', schluss: 'Schlussrechnung', storno: 'Stornorechnung' };
   function issued(x) { return x.status === 'Gestellt' || x.status === 'Bezahlt'; }
   /** Gestellte (nicht stornierte) Abschlagsrechnungen einer Baustelle, älteste zuerst. */
-  function abschlaege(aid) { return state.data.rechnungen.filter(function (x) { return x.auftragId === aid && reType(x) === 'abschlag' && issued(x); }).sort(function (a, b) { return (a.nr || '').localeCompare(b.nr || ''); }); }
+  function abschlaege(aid) { return state.data.rechnungen.filter(function (x) { return x.auftragId === aid && reType(x) === 'abschlag' && issued(x); }).sort(function (a, b) { return reNrKey(a.nr).localeCompare(reNrKey(b.nr)); }); }
   function deductOf(aid) { return abschlaege(aid).map(function (x) { var c = calcAng(x); return { id: x.id, nr: x.nr, date: x.date, net: c.net2, vat: c.vat, gross: c.gross }; }); }
   /** Zahlbetrag: brutto minus abgezogene Abschläge (Schlussrechnung). */
   function payable(A) { return r2(calcAng(A).gross - sum(A.deduct || [], function (d) { return d.gross; })); }
@@ -4632,17 +4633,37 @@ var XS = [20, 29, 120, 138, 154, 172, 190], top = y - 4;
     return d.output('blob');
   }
 
-  /** Nächste Rechnungsnummer R-JJJJ-NNN (höchste Nummer des Jahres + 1). Wird erst bei
-   * „Rechnung stellen“ vergeben, damit Entwürfe keine Nummern verbrauchen. */
-  /** Nächste Rechnungsnummer. Eigenes Format „17. 2026“ (auch „05-2. 2026“) wird fortgeführt, sonst R-JJJJ-NNN. */
-  function nextReNr() {
-    var y = today().slice(0, 4), max = 0, own = 0;
-    state.data.rechnungen.forEach(function (x) {
-      var m = /^R-(\d{4})-(\d+)$/.exec(x.nr || ''); if (m && m[1] === y) max = Math.max(max, Number(m[2]));
-      var o = /^(\d+)(?:[-.]\d+)?\.\s?(\d{4})$/.exec(String(x.nr || '').trim()); if (o && o[2] === y) own = Math.max(own, Number(o[1]));
-    });
-    if (own && !max) return String(own + 1).padStart(2, '0') + '. ' + y;
-    return 'R-' + y + '-' + String(max + 1).padStart(3, '0');
+  /** Rechnungsnummern im Format des Betriebs: „17. 2026“ (laufende Nummer je Jahr),
+   * Teilrechnungen einer Baustelle „16-2. 2026“, „16-3. 2026“ … (Hauptnummer der ersten
+   * Teilrechnung, dahinter die Teilnummer). Ältere Nummern „R-JJJJ-NNN“ werden mitgezählt.
+   * parseReNr liefert { n, k, y } oder null. */
+  function parseReNr(nr) {
+    var m = /^\s*(\d+)(?:\s*-\s*(\d+))?\s*\.\s*(\d{4})\s*$/.exec(nr || '');
+    if (m) return { n: Number(m[1]), k: m[2] ? Number(m[2]) : 1, y: m[3] };
+    m = /^R-(\d{4})-(\d+)$/.exec(nr || '');
+    return m ? { n: Number(m[2]), k: 1, y: m[1] } : null;
+  }
+  /** Sortierschlüssel für Rechnungsnummern (Jahr, Nummer, Teil). */
+  function reNrKey(nr) { var p = parseReNr(nr); return p ? p.y + String(p.n).padStart(5, '0') + String(p.k).padStart(3, '0') : String(nr || ''); }
+  /** Nächste Rechnungsnummer. Wird erst bei „Rechnung stellen“ vergeben, damit Entwürfe keine
+   * Nummern verbrauchen. A = die zu stellende Rechnung: Abschlags- und Schlussrechnungen einer
+   * Baustelle, die schon eine Teilrechnung hat, bekommen deren Hauptnummer mit der nächsten
+   * Teilnummer; alles andere die nächste laufende Nummer des Jahres. */
+  function nextReNr(A) {
+    var y = today().slice(0, 4), max = 0;
+    state.data.rechnungen.forEach(function (x) { var p = parseReNr(x.nr); if (p && p.y === y) max = Math.max(max, p.n); });
+    var t = A ? reType(A) : '';
+    if (A && A.auftragId && (t === 'abschlag' || t === 'schluss')) {
+      var parts = state.data.rechnungen.filter(function (x) { return x.id !== A.id && x.auftragId === A.auftragId && x.nr && (reType(x) === 'abschlag' || reType(x) === 'schluss'); })
+        .map(function (x) { return parseReNr(x.nr); }).filter(Boolean);
+      if (parts.length) {
+        var first = parts.slice().sort(function (a, b) { return (a.y + String(a.n).padStart(5, '0')).localeCompare(b.y + String(b.n).padStart(5, '0')); })[0];
+        var k = 1; parts.forEach(function (p) { if (p.n === first.n && p.y === first.y) k = Math.max(k, p.k); });
+        return first.n + '-' + (k + 1) + '. ' + first.y;
+      }
+      if (t === 'abschlag') return (max + 1) + '-1. ' + y;
+    }
+    return (max + 1) + '. ' + y;
   }
   // Übernimmt die Mengen aus dem Aufmaß der Baustelle in die Positionen und merkt sich das Aufmaß für die Anlage.
   function applyAufmass(R) {
@@ -4862,7 +4883,7 @@ var XS = [20, 29, 120, 138, 154, 172, 190], top = y - 4;
     var A = draft.a, msg = reCheck(A, true);
     if (msg) return formErr(msg);
     if (!draft.confirmIssue) { if (!btn) return; draft.confirmIssue = true; btn.textContent = 'Wirklich stellen? Danach nicht mehr änderbar'; btn.classList.add('armed'); return; }
-    A.nr = nextReNr(); A.status = 'Gestellt'; A.issuedAt = today();
+    A.nr = nextReNr(A); A.status = 'Gestellt'; A.issuedAt = today();
     if (!(await saveRe(true))) { A.nr = ''; A.status = 'Entwurf'; return; }
     try { var ag = A.angebotId ? state.data.angebote.find(function (x) { return x.id === A.angebotId; }) : null; if (ag && (ag.status === 'Entwurf' || ag.status === 'Versendet')) await patch('angebote', ag.id, { status: 'Angenommen' }); } catch (e) { /* Angebot bleibt */ }
     try { var a = auftrag(A.auftragId); if (a && a.status !== 'Bezahlt' && reType(A) !== 'abschlag') await patch('auftraege', a.id, { status: 'Berechnet', amount: calcAng(A).net2 }); } catch (e) { /* Status der Baustelle bleibt */ }
@@ -5269,3 +5290,5 @@ var XS = [20, 29, 120, 138, 154, 172, 190], top = y - 4;
   init();
 })();
 </script>
+
+</body></html>

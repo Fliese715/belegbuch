@@ -625,6 +625,7 @@ textarea { width: 100%; padding: 10px 12px; background: var(--surface); border: 
   <div class="viewer-h"><h2 id="viewerT"></h2><button type="button" class="btn small" data-act="viewer-close">Schließen</button></div>
   <div class="viewer-b" id="viewerBody"></div>
   <p class="hint" id="viewerMsg" style="margin:8px 0 0"></p>
+  <label class="check" id="viewerFb" hidden style="margin:6px 0 0"><input type="checkbox" id="fbWith" checked> Freistellungsbescheinigung (§ 48b) mitschicken – neuer Geschäftskunde</label>
   <div class="actions"><button type="button" class="btn" id="viewerShare" data-act="viewer-share" hidden>Mit anderer App öffnen</button><button type="button" class="btn cta" id="viewerSave" data-act="viewer-save">Auf dem Gerät speichern</button>
     <button type="button" class="btn" id="viewerMark" data-act="viewer-mark" hidden>Als versendet markieren</button><button type="button" class="btn primary" id="viewerSend" data-act="viewer-send" hidden>Senden</button><button type="button" class="btn primary" id="viewerIssue" data-act="viewer-issue" hidden>✓ Rechnung jetzt stellen</button></div>
 </div></div>
@@ -1271,6 +1272,8 @@ textarea { width: 100%; padding: 10px 12px; background: var(--surface); border: 
     if (!ok && viewing && viewing.url === url) { $('#viewerBody').innerHTML = '<iframe title="PDF-Anzeige" src="' + esc(url) + '"></iframe>'; $('#viewerMsg').textContent = 'Bleibt die Fläche leer, speichere das PDF und öffne es auf dem Gerät.'; }
     if (viewing && viewing.issue) $('#viewerMsg').textContent = 'Vorschau mit der Nummer, die die Rechnung beim Stellen bekommt. Stimmt alles, tippe auf „Rechnung jetzt stellen“ – danach lässt sie sich nicht mehr ändern. Sonst schließen und korrigieren.';
     else if (viewing && viewing.reId) { var rg = state.data.rechnungen.find(function (x) { return x.id === viewing.reId; }); $('#viewerMsg').textContent = (rg && rg.email ? 'Senden an ' + rg.email + '. ' : 'Beim Kunden ist keine E-Mail-Adresse eingetragen. ') + (canShare ? '„Senden“ öffnet die Auswahl (E-Mail, WhatsApp …) mit dem PDF als Anhang.' : '„Senden“ speichert das PDF und öffnet deine E-Mail – hänge die Datei dort an.'); }
+    var fbx = viewing && (viewing.reId ? state.data.rechnungen.find(function (x) { return x.id === viewing.reId; }) : viewing.angId ? state.data.angebote.find(function (x) { return x.id === viewing.angId; }) : null);
+    $('#viewerFb').hidden = !(fbx && fb48Needed(fbx, !!viewing.reId)); if ($('#fbWith')) $('#fbWith').checked = true;
     if (viewing && viewing.angId) { var ag = state.data.angebote.find(function (x) { return x.id === viewing.angId; }); $('#viewerMsg').textContent = (ag && ag.email ? 'Senden an ' + ag.email + '. ' : 'Beim Kunden ist keine E-Mail-Adresse eingetragen. ') + (canShare ? '„Senden“ öffnet die Auswahl (E-Mail, WhatsApp …) mit dem PDF als Anhang.' : '„Senden“ speichert das PDF und öffnet deine E-Mail – hänge die Datei dort an.'); }
   }
   async function angView(id) {
@@ -1288,18 +1291,48 @@ textarea { width: 100%; padding: 10px 12px; background: var(--surface); border: 
     } catch (e) { toast('Status ließ sich nicht ändern'); }
   }
   /** „Senden“: Teilen mit Anhang, wo das Gerät es kann (Android); sonst PDF speichern und E-Mail öffnen. */
+  /* ---------- Freistellungsbescheinigung § 48b EStG ----------
+   * settings/freistellung: { fileId, type, name, until (JJJJ-MM-TT), sent: { 'kundenname klein': Datum } }.
+   * Geht beim Senden von Angebot/Rechnung an Geschäftskunden mit, die sie noch nicht haben:
+   * kein Eintrag in sent und noch keine gestellte Rechnung an diesen Kunden. */
+  function fb48() { return setting('freistellung'); }
+  function fb48Key(n) { return String(n || '').trim().toLowerCase(); }
+  function fb48Valid() { var f = fb48(); return !!(f.fileId && (!f.until || f.until >= today())); }
+  function fb48Needed(x, isRe) {
+    if (!x || x.ckind === 'privat' || !fb48Valid()) return false;
+    var k = fb48Key(x.name); if (!k || (fb48().sent || {})[k]) return false;
+    return !state.data.rechnungen.some(function (r) { return r.id !== (isRe ? x.id : '') && fb48Key(r.name) === k && (r.status === 'Gestellt' || r.status === 'Bezahlt'); });
+  }
+  async function fileBlob(id) {
+    try {
+      if (mode === 'db') { var r = await fetch('/_blob/' + id); return r.ok ? await r.blob() : null; }
+      var f = await idbGet('files', id); return f ? f.blob : null;
+    } catch (e) { return null; }
+  }
+  async function fb48Mark(name) {
+    var f = fb48(), sent = Object.assign({}, f.sent || {}); sent[fb48Key(name)] = today();
+    var o = Object.assign({}, f, { sent: sent }); delete o.id;
+    try { await persist('settings', 'freistellung', o); } catch (e) { /* bleibt offen */ }
+  }
   async function viewerSend() {
     if (!viewing || !(viewing.angId || viewing.reId)) return;
     var isRe = !!viewing.reId, x = isRe ? state.data.rechnungen.find(function (g) { return g.id === viewing.reId; }) : state.data.angebote.find(function (g) { return g.id === viewing.angId; }); if (!x) return;
     var m = isRe ? reMailParts(x, calcAng(x)) : mailParts(x, calcAng(x)), file = new File([viewing.blob], viewing.name, { type: 'application/pdf' }), shared = false;
+    var files = [file], fbF = null;
+    if (fb48Needed(x, isRe) && $('#fbWith') && $('#fbWith').checked) {
+      var fbb = await fileBlob(fb48().fileId);
+      if (fbb) { fbF = new File([fbb], 'Freistellungsbescheinigung-48b' + (fbb.type === 'application/pdf' ? '.pdf' : '.jpg'), { type: fbb.type || 'image/jpeg' }); files.push(fbF); m.body += '\n\nAnbei auch meine Freistellungsbescheinigung nach § 48b EStG.'; }
+    }
     try {
-      if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: m.sub, text: m.body }); shared = true; }
+      if (navigator.canShare && navigator.canShare({ files: files })) { await navigator.share({ files: files, title: m.sub, text: m.body }); shared = true; }
     } catch (e) { if (e && e.name === 'AbortError') return; }
+    if (shared && fbF) await fb48Mark(x.name);
     if (shared) { if (isRe) toast(RE_LABEL[reType(x)] + ' ' + (x.nr || '') + ' geteilt'); else await angMarkSent(x.id); closeViewer(); return; }
     try { await saveFile(viewing.name, viewing.blob, 'application/pdf'); } catch (e) { if (e && e.code === 'declined') return; }
+    if (fbF) { try { await saveFile(fbF.name, fbF, fbF.type); await fb48Mark(x.name); } catch (e) { fbF = null; } }
     var href = 'mailto:' + encodeURIComponent(x.email || '') + '?subject=' + encodeURIComponent(m.sub) + '&body=' + encodeURIComponent(m.body);
     try { var w = window.open(href, '_blank'); if (!w) location.href = href; } catch (e) { try { location.href = href; } catch (e2) { } }
-    $('#viewerMsg').textContent = 'PDF gespeichert (' + viewing.name + '). Im E-Mail-Programm die Datei anhängen und absenden' + (x.email ? '' : ' – die Adresse des Kunden fehlt noch') + '. Danach hier bestätigen. Öffnet sich keine E-Mail, kopiere die Adresse ' + (x.email || '') + ' von Hand.';
+    $('#viewerMsg').textContent = 'PDF gespeichert (' + viewing.name + (fbF ? ' und ' + fbF.name : '') + '). Im E-Mail-Programm ' + (fbF ? 'beide Dateien' : 'die Datei') + ' anhängen und absenden' + (x.email ? '' : ' – die Adresse des Kunden fehlt noch') + '. Danach hier bestätigen. Öffnet sich keine E-Mail, kopiere die Adresse ' + (x.email || '') + ' von Hand.';
     if (!isRe && x.status === 'Entwurf') $('#viewerMark').hidden = false;
   }
   /** PDF einer Rechnung: Entwurf (aus dem offenen Formular) als Vorschau, gestellte zum Senden. */
@@ -1319,7 +1352,7 @@ textarea { width: 100%; padding: 10px 12px; background: var(--surface); border: 
   }
   function closeViewer() {
     if (viewing && viewing.own) { try { URL.revokeObjectURL(viewing.url); } catch (e) { } }
-    viewing = null; $('#viewerBody').innerHTML = ''; $('#viewer').hidden = true;
+    viewing = null; $('#viewerBody').innerHTML = ''; $('#viewer').hidden = true; $('#viewerFb').hidden = true;
   }
   async function viewerSave() {
     if (!viewing) return;
@@ -1674,6 +1707,8 @@ textarea { width: 100%; padding: 10px 12px; background: var(--surface); border: 
 
     var todo = '', bd = backupDue(), rt = runningTimer();
     if (rt) todo += '<button type="button" data-act="timer" data-id="' + esc(rt.id) + '"><span>Zeit läuft: ' + esc(rt.title) + ' seit ' + clock(Number(rt.timer)) + '</span><span class="badge warn">■ Stoppen</span></button>';
+    var fbs = fb48();
+    if (fbs.fileId && fbs.until && fbs.until <= addDays(today(), 60)) todo += '<button type="button" data-act="settings"><span>Freistellungsbescheinigung ' + (fbs.until < today() ? 'abgelaufen am ' : 'läuft ab am ') + fdate(fbs.until) + ' – neue beim Finanzamt beantragen</span><span class="badge ' + (fbs.until < today() ? 'bad' : 'warn') + '">§ 48b</span></button>';
     var gel = state.data.belege.filter(function (b) { return b.geladen; }).length;
     if (gel) todo += '<button type="button" data-act="tab" data-tab="belege"><span>' + (gel === 1 ? '1 geladener Beleg' : gel + ' geladene Belege') + ' noch nicht geprüft</span><span class="badge info">Prüfen</span></button>';
     if (bd) todo += '<button type="button" data-act="goto-backup"><span>' + esc(bd) + '</span><span class="badge warn">Sichern</span></button>';
@@ -3413,6 +3448,7 @@ textarea { width: 100%; padding: 10px 12px; background: var(--surface); border: 
     });
     h += '</div><div class="field"><label for="s-land">Bundesland (für Feiertage)</label><select id="s-land">' + Object.keys(LAENDER).map(function (k) { return '<option value="' + k + '"' + (k === land() ? ' selected' : '') + '>' + LAENDER[k] + '</option>'; }).join('') + '</select></div>' +
       '<label class="check"><input type="checkbox" id="s-klein"' + (f.kleinunt ? ' checked' : '') + '> Kleinunternehmer (§ 19 UStG, keine Umsatzsteuer)</label>' +
+      '<h3 class="section-h">Freistellungsbescheinigung (§ 48b EStG)</h3>' + fb48Html() +
       '<h3 class="section-h">Meine Strecken</h3>' +
       '<p class="hint" style="margin-bottom:6px">Deine echten Entfernungen, einfache Fahrt ab Zuhause. Eine Zeile je Ort, zum Beispiel „Stralsund = 11“. Diese Werte gehen allen Schätzungen vor. Hin und zurück rechnet die App selbst.</p>' +
       '<div class="field"><textarea id="s-strecken" rows="5" aria-label="Meine Strecken" placeholder="Stralsund = 11&#10;Prohn = 25">' + esc(setting('strecken').text || '') + '</textarea></div>' +
@@ -3442,7 +3478,25 @@ textarea { width: 100%; padding: 10px 12px; background: var(--surface); border: 
     h += '<p class="err" id="formErr" role="alert"></p><div class="actions"><button type="button" class="btn" data-act="cancel">Abbrechen</button><button type="button" class="btn primary" data-act="set-save">Speichern</button></div>';
     showSheet(h, true);
   }
+  function fb48Html() {
+    var b = fb48(), ok = !!b.fileId;
+    return '<div id="fb48Box"><p class="hint" style="margin:0 0 6px">' + (ok ? 'Hinterlegt' + (b.until ? ', gültig bis ' + fdate(b.until) + (b.until < today() ? ' – <b>abgelaufen</b>' : '') : '') + '. Sie geht beim Senden von Angebot oder Rechnung automatisch an neue Geschäftskunden mit (nicht an Privatkunden und nicht an Kunden, die schon eine Rechnung von dir haben).' :
+      'Noch nicht hinterlegt. Foto oder PDF der Bescheinigung wählen – sie geht dann beim Senden automatisch an neue Geschäftskunden mit.') + '</p>' +
+      '<div class="grid2 stack"><div class="field"><label for="s-fb48">' + (ok ? 'Neue Bescheinigung wählen' : 'Bescheinigung (Foto oder PDF)') + '</label><input id="s-fb48" type="file" accept="image/*,application/pdf"></div>' +
+      '<div class="field"><label for="s-fb48until">Gültig bis</label><input id="s-fb48until" type="date" value="' + esc(b.until || '') + '"></div></div>' +
+      (ok ? '<button type="button" class="btn small" data-act="fb48-view">Bescheinigung ansehen</button>' : '') + '</div>';
+  }
+  async function fb48Pick(f) {
+    if (!f) return;
+    try {
+      var id = await storeFile(f, f.name || 'Freistellungsbescheinigung'), o = Object.assign({}, fb48(), { fileId: id, type: f.type || '', name: f.name || '', until: val('s-fb48until') || fb48().until || '' }); delete o.id;
+      await persist('settings', 'freistellung', o); if (!DB) saveLocal();
+      $('#fb48Box').outerHTML = fb48Html(); toast('Freistellungsbescheinigung gespeichert');
+    } catch (e) { toast(e && e.code === 'nofiles' ? 'Dateien gehen hier nicht – nimm die installierte App' : 'Speichern ging nicht'); }
+  }
   async function saveSettings() {
+    var fbu = val('s-fb48until'), fbo = fb48();
+    if ((fbo.fileId || fbu) && fbu !== (fbo.until || '')) { var fo = Object.assign({}, fbo, { until: fbu }); delete fo.id; try { await persist('settings', 'freistellung', fo); } catch (e) { /* bleibt */ } }
     var firma = {};
     FIRMA_FIELDS.forEach(function (x) { firma[x[0]] = val('s-' + x[0]); });
     firma.kleinunt = $('#s-klein').checked; firma.land = val('s-land') || 'MV'; HOL_CACHE = {};
@@ -4963,6 +5017,7 @@ var XS = [20, 29, 120, 138, 154, 172, 190], top = y - 4;
     if (a) {
       var act = a.dataset.act;
       if (act === 'note-add') { noteAdd(); return; }
+      if (act === 'fb48-view') { var fb = fb48(); if (fb.fileId) openFile(fb.fileId, /pdf/.test(fb.type) ? 'pdf' : 'img', 'Freistellungsbescheinigung'); return; }
       if (act === 'note-pdf') { notePdf(a.dataset.id); return; }
       if (act === 'calc-open') { calcOpen(); return; }
       if (act === 'calc-close') { $('#calc').hidden = true; return; }
@@ -5186,6 +5241,7 @@ var XS = [20, 29, 120, 138, 154, 172, 190], top = y - 4;
   });
   document.addEventListener('change', function (e) { if (e.target && e.target.id === 'backupFile') { var bf = e.target.files && e.target.files[0]; restorePick(bf).then(function () { e.target.value = ''; }); } });
   document.addEventListener('input', function (e) { if (e.target && e.target.id === 'n-q') renderNotizen(); });
+  document.addEventListener('change', function (e) { if (e.target && e.target.id === 's-fb48') { var ff = e.target.files && e.target.files[0]; fb48Pick(ff).then(function () { var el = $('#s-fb48'); if (el) el.value = ''; }); } });
   document.addEventListener('change', function (e) { if (e.target && e.target.id === 'reImport') { var rf = e.target.files && e.target.files[0]; reImport(rf).then(function () { e.target.value = ''; }); } });
   document.addEventListener('change', function (e) { if (e.target && e.target.id === 'belegImport') { var bf = e.target.files && e.target.files[0]; belegImport(bf).then(function () { e.target.value = ''; }); } });
   document.addEventListener('change', function (e) { if (e.target && e.target.id === 'syncFile') { var f = e.target.files && e.target.files[0]; syncLoad(f).then(function () { e.target.value = ''; }); } });

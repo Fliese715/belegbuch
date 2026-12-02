@@ -651,6 +651,8 @@ textarea { width: 100%; padding: 10px 12px; background: var(--surface); border: 
   <div class="viewer-b" id="viewerBody"></div>
   <p class="hint" id="viewerMsg" style="margin:8px 0 0"></p>
   <div class="mailbox" id="viewerMail" hidden></div>
+  <label class="check" id="viewerE" hidden style="margin:6px 0 0"><input type="checkbox" id="eWith" checked> E-Rechnung (XRechnung, XML) mitschicken – Geschäftskunde</label>
+  <p class="hint" id="viewerEMiss" hidden style="margin:4px 0 0"></p>
   <label class="check" id="viewerFb" hidden style="margin:6px 0 0"><input type="checkbox" id="fbWith" checked> Freistellungsbescheinigung (§ 48b) mitschicken – neuer Geschäftskunde</label>
   <div class="actions"><button type="button" class="btn" id="viewerShare" data-act="viewer-share" hidden>Mit anderer App öffnen</button><button type="button" class="btn cta" id="viewerSave" data-act="viewer-save">Auf dem Gerät speichern</button>
     <button type="button" class="btn" id="viewerMark" data-act="viewer-mark" hidden>Als versendet markieren</button><button type="button" class="btn primary" id="viewerSend" data-act="viewer-send" hidden>Senden</button><button type="button" class="btn primary" id="viewerIssue" data-act="viewer-issue" hidden>✓ Rechnung jetzt stellen</button></div>
@@ -1319,6 +1321,77 @@ textarea { width: 100%; padding: 10px 12px; background: var(--surface); border: 
     if (!isNaN(r.vat)) r.vat = [19, 7, 0].reduce(function (b, v) { return Math.abs(v - r.vat) < Math.abs(b - r.vat) ? v : b; }, 19);
     return r;
   }
+  /* ---------- E-Rechnung erzeugen: XRechnung 3.0 (CII, EN 16931) ----------
+   * Für Rechnungen an Firmen: XML-Datei neben dem PDF. Kategorien: S (19/7 %), AE (§ 13b), E (§ 19 / steuerfrei).
+   * Abschlag = TypeCode 326, Rechnung/Schluss 380, Storno 381 (Gutschrift, Beträge positiv). */
+  var E_UNIT = { 'm²': 'MTK', 'qm': 'MTK', 'm2': 'MTK', 'lfm': 'MTR', 'm': 'MTR', 'Stk': 'H87', 'St': 'H87', 'Std': 'HUR', 'h': 'HUR', 'psch': 'LS', 'pauschal': 'LS', 'kg': 'KGM', 'l': 'LTR', 'Tag': 'DAY', 'km': 'KMT', 'Sack': 'H87', 'Eimer': 'H87', 'Paket': 'H87' };
+  function eAddr(s) {
+    var parts = String(s || '').split(/\n|,/).map(function (x) { return x.trim(); }).filter(Boolean), out = { line: '', plz: '', city: '' };
+    for (var i = parts.length - 1; i >= 0; i--) { var m = /^(?:D-?)?(\d{5})\s+(.+)$/.exec(parts[i]); if (m) { out.plz = m[1]; out.city = m[2]; parts.splice(i, 1); break; } }
+    out.line = parts.join(', '); return out;
+  }
+  function eX(v) { return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function eD(d) { return '<udt:DateTimeString format="102">' + String(d || today()).replace(/-/g, '') + '</udt:DateTimeString>'; }
+  function eA(n) { return (Math.round((Number(n) || 0) * 100) / 100).toFixed(2); }
+  /** Was für eine gültige XRechnung fehlt (leere Liste = alles da). */
+  function eBuyerId(A) { var k = kundeByName(A.name); return String(A.buyerVat || (k && k.vatid) || '').trim(); }
+  function eMissing(A, f) {
+    var m = [];
+    if (A.rc && !eBuyerId(A)) m.push('USt-IdNr. oder Handelsregister-Nr. des Kunden (bei § 13b Pflicht; unter „Kunden“ eintragen)');
+    if (!f.name) m.push('Firmenname'); if (!f.street || !f.city) m.push('deine Anschrift'); if (!f.taxid) m.push('Steuernummer'); if (!f.email) m.push('deine E-Mail'); if (!f.phone) m.push('dein Telefon'); if (!f.iban) m.push('IBAN');
+    if (!A.email) m.push('E-Mail des Kunden'); if (!eAddr(A.address).plz) m.push('PLZ des Kunden');
+    return m;
+  }
+  function xrechnung(A, f) {
+    var t = reType(A), sto = t === 'storno', sg = sto ? -1 : 1, c = calcAng(A), dp = Number(A.discount) || 0;
+    var cat = A.rc ? 'AE' : Number(A.vat) > 0 ? 'S' : 'E', rate = cat === 'S' ? Number(A.vat) : 0;
+    var why = cat === 'AE' ? 'Steuerschuldnerschaft des Leistungsempfängers (§ 13b UStG)' : cat === 'E' ? (f.kleinunt ? 'Kein Ausweis der Umsatzsteuer gemäß § 19 UStG (Kleinunternehmer)' : 'Steuerfrei') : '';
+    var whyCode = cat === 'AE' ? 'VATEX-EU-AE' : '';
+    var tax = function () { return '<ram:TypeCode>VAT</ram:TypeCode>' + '<ram:CategoryCode>' + cat + '</ram:CategoryCode><ram:RateApplicablePercent>' + rate + '</ram:RateApplicablePercent>'; };
+    var lines = (A.positions || []).filter(function (p) { return (Number(p.qty) || 0) !== 0 || (Number(p.price) || 0) !== 0; }).map(function (p, i) {
+      var q = (Number(p.qty) || 0) * sg, pr = Number(p.price) || 0; if (pr < 0) { pr = -pr; q = -q; }
+      var tot = r2(q * pr);
+      return '<ram:IncludedSupplyChainTradeLineItem><ram:AssociatedDocumentLineDocument><ram:LineID>' + (i + 1) + '</ram:LineID></ram:AssociatedDocumentLineDocument>' +
+        '<ram:SpecifiedTradeProduct><ram:Name>' + eX(String(p.text || 'Leistung').split('\n')[0].slice(0, 250)) + '</ram:Name>' + (String(p.text || '').indexOf('\n') > 0 ? '<ram:Description>' + eX(p.text) + '</ram:Description>' : '') + '</ram:SpecifiedTradeProduct>' +
+        '<ram:SpecifiedLineTradeAgreement><ram:NetPriceProductTradePrice><ram:ChargeAmount>' + eA(pr) + '</ram:ChargeAmount></ram:NetPriceProductTradePrice></ram:SpecifiedLineTradeAgreement>' +
+        '<ram:SpecifiedLineTradeDelivery><ram:BilledQuantity unitCode="' + (E_UNIT[p.unit] || 'C62') + '">' + (Math.round(q * 1000) / 1000) + '</ram:BilledQuantity></ram:SpecifiedLineTradeDelivery>' +
+        '<ram:SpecifiedLineTradeSettlement><ram:ApplicableTradeTax>' + tax() + '</ram:ApplicableTradeTax><ram:SpecifiedTradeSettlementLineMonetarySummation><ram:LineTotalAmount>' + eA(tot) + '</ram:LineTotalAmount></ram:SpecifiedTradeSettlementLineMonetarySummation></ram:SpecifiedLineTradeSettlement></ram:IncludedSupplyChainTradeLineItem>';
+    });
+    var sa = eAddr(f.street + ', ' + f.city), ba = eAddr(A.address), site = eAddr(A.site);
+    var tid = String(f.taxid || '').replace(/\s/g, ''), vatId = /^DE\d{9}$/i.test(tid);
+    var order = /Bestell(?:ung)?(?:-?Nr\.?)?[:\s]*(\d{5,})/i.exec((A.intro || '') + ' ' + (A.title || '')), ref = order ? order[1] : (A.nr || 'n/a');
+    var ded = sto ? 0 : sum(A.deduct || [], function (d) { return d.gross; }), pay = r2(sg * c.gross - ded);
+    var notes = [A.title, A.intro, cat === 'AE' ? why : '', A.outro].filter(Boolean).map(function (n) { return '<ram:IncludedNote><ram:Content>' + eX(n) + '</ram:Content></ram:IncludedNote>'; }).join('');
+    return '<?xml version="1.0" encoding="UTF-8"?>\n<rsm:CrossIndustryInvoice xmlns:rsm="urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100" xmlns:ram="urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100" xmlns:qdt="urn:un:unece:uncefact:data:standard:QualifiedDataType:100" xmlns:udt="urn:un:unece:uncefact:data:standard:UnqualifiedDataType:100">' +
+      '<rsm:ExchangedDocumentContext><ram:BusinessProcessSpecifiedDocumentContextParameter><ram:ID>urn:fdc:peppol.eu:2017:poacc:billing:01:1.0</ram:ID></ram:BusinessProcessSpecifiedDocumentContextParameter>' +
+      '<ram:GuidelineSpecifiedDocumentContextParameter><ram:ID>urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0</ram:ID></ram:GuidelineSpecifiedDocumentContextParameter></rsm:ExchangedDocumentContext>' +
+      '<rsm:ExchangedDocument><ram:ID>' + eX(A.nr) + '</ram:ID><ram:TypeCode>' + (sto ? 381 : t === 'abschlag' ? 326 : 380) + '</ram:TypeCode><ram:IssueDateTime>' + eD(A.issuedAt || A.date) + '</ram:IssueDateTime>' + notes + '</rsm:ExchangedDocument>' +
+      '<rsm:SupplyChainTradeTransaction>' + lines.join('') +
+      '<ram:ApplicableHeaderTradeAgreement><ram:BuyerReference>' + eX(ref) + '</ram:BuyerReference>' +
+      '<ram:SellerTradeParty><ram:Name>' + eX(f.name) + '</ram:Name>' +
+      '<ram:DefinedTradeContact><ram:PersonName>' + eX(f.owner || f.name) + '</ram:PersonName><ram:TelephoneUniversalCommunication><ram:CompleteNumber>' + eX(f.phone) + '</ram:CompleteNumber></ram:TelephoneUniversalCommunication><ram:EmailURIUniversalCommunication><ram:URIID>' + eX(f.email) + '</ram:URIID></ram:EmailURIUniversalCommunication></ram:DefinedTradeContact>' +
+      '<ram:PostalTradeAddress><ram:PostcodeCode>' + eX(sa.plz) + '</ram:PostcodeCode><ram:LineOne>' + eX(sa.line) + '</ram:LineOne><ram:CityName>' + eX(sa.city) + '</ram:CityName><ram:CountryID>DE</ram:CountryID></ram:PostalTradeAddress>' +
+      '<ram:URIUniversalCommunication><ram:URIID schemeID="EM">' + eX(f.email) + '</ram:URIID></ram:URIUniversalCommunication>' +
+      '<ram:SpecifiedTaxRegistration><ram:ID schemeID="' + (vatId ? 'VA' : 'FC') + '">' + eX(vatId ? tid.toUpperCase() : f.taxid) + '</ram:ID></ram:SpecifiedTaxRegistration></ram:SellerTradeParty>' +
+      '<ram:BuyerTradeParty><ram:Name>' + eX(A.name) + '</ram:Name>' + (function () { var bid = eBuyerId(A).replace(/\s/g, ''); return bid && !(/^[A-Z]{2}[0-9A-Z]{8,12}$/i.test(bid) && !/^HR[AB]/i.test(bid)) ? '<ram:SpecifiedLegalOrganization><ram:ID>' + eX(eBuyerId(A)) + '</ram:ID></ram:SpecifiedLegalOrganization>' : ''; })() + '<ram:PostalTradeAddress><ram:PostcodeCode>' + eX(ba.plz) + '</ram:PostcodeCode><ram:LineOne>' + eX(ba.line) + '</ram:LineOne><ram:CityName>' + eX(ba.city) + '</ram:CityName><ram:CountryID>DE</ram:CountryID></ram:PostalTradeAddress>' +
+      '<ram:URIUniversalCommunication><ram:URIID schemeID="EM">' + eX(A.email) + '</ram:URIID></ram:URIUniversalCommunication>' +
+      (function () { var bid = eBuyerId(A).replace(/\s/g, ''); return !bid ? '' : /^[A-Z]{2}[0-9A-Z]{8,12}$/i.test(bid) && !/^HR[AB]/i.test(bid) ? '<ram:SpecifiedTaxRegistration><ram:ID schemeID="VA">' + eX(bid.toUpperCase()) + '</ram:ID></ram:SpecifiedTaxRegistration>' : ''; })() + '</ram:BuyerTradeParty>' +
+      (order ? '<ram:BuyerOrderReferencedDocument><ram:IssuerAssignedID>' + eX(order[1]) + '</ram:IssuerAssignedID></ram:BuyerOrderReferencedDocument>' : '') + '</ram:ApplicableHeaderTradeAgreement>' +
+      '<ram:ApplicableHeaderTradeDelivery>' + (site.plz ? '<ram:ShipToTradeParty><ram:Name>' + eX('Baustelle ' + (A.site || '')) + '</ram:Name><ram:PostalTradeAddress><ram:PostcodeCode>' + eX(site.plz) + '</ram:PostcodeCode><ram:LineOne>' + eX(site.line) + '</ram:LineOne><ram:CityName>' + eX(site.city) + '</ram:CityName><ram:CountryID>DE</ram:CountryID></ram:PostalTradeAddress></ram:ShipToTradeParty>' : '') +
+      '<ram:ActualDeliverySupplyChainEvent><ram:OccurrenceDateTime>' + eD(A.servTo || A.date) + '</ram:OccurrenceDateTime></ram:ActualDeliverySupplyChainEvent></ram:ApplicableHeaderTradeDelivery>' +
+      '<ram:ApplicableHeaderTradeSettlement><ram:InvoiceCurrencyCode>EUR</ram:InvoiceCurrencyCode>' +
+      '<ram:SpecifiedTradeSettlementPaymentMeans><ram:TypeCode>58</ram:TypeCode><ram:PayeePartyCreditorFinancialAccount><ram:IBANID>' + eX(String(f.iban || '').replace(/\s/g, '')) + '</ram:IBANID><ram:AccountName>' + eX(f.owner || f.name) + '</ram:AccountName></ram:PayeePartyCreditorFinancialAccount></ram:SpecifiedTradeSettlementPaymentMeans>' +
+      '<ram:ApplicableTradeTax><ram:CalculatedAmount>' + eA(sg * c.vat) + '</ram:CalculatedAmount><ram:TypeCode>VAT</ram:TypeCode>' + (why ? '<ram:ExemptionReason>' + eX(why) + '</ram:ExemptionReason>' : '') + '<ram:BasisAmount>' + eA(sg * c.net2) + '</ram:BasisAmount><ram:CategoryCode>' + cat + '</ram:CategoryCode>' + (whyCode ? '<ram:ExemptionReasonCode>' + whyCode + '</ram:ExemptionReasonCode>' : '') + '<ram:RateApplicablePercent>' + rate + '</ram:RateApplicablePercent></ram:ApplicableTradeTax>' +
+      (A.servFrom && A.servTo ? '<ram:BillingSpecifiedPeriod><ram:StartDateTime>' + eD(A.servFrom) + '</ram:StartDateTime><ram:EndDateTime>' + eD(A.servTo) + '</ram:EndDateTime></ram:BillingSpecifiedPeriod>' : '') +
+      (c.disc ? '<ram:SpecifiedTradeAllowanceCharge><ram:ChargeIndicator><udt:Indicator>false</udt:Indicator></ram:ChargeIndicator><ram:CalculationPercent>' + dp + '</ram:CalculationPercent><ram:BasisAmount>' + eA(sg * c.net) + '</ram:BasisAmount><ram:ActualAmount>' + eA(sg * c.disc) + '</ram:ActualAmount><ram:Reason>Nachlass</ram:Reason><ram:CategoryTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>' + cat + '</ram:CategoryCode><ram:RateApplicablePercent>' + rate + '</ram:RateApplicablePercent></ram:CategoryTradeTax></ram:SpecifiedTradeAllowanceCharge>' : '') +
+      '<ram:SpecifiedTradePaymentTerms><ram:Description>' + eX('Zahlbar ohne Abzug bis ' + fdate(A.due || A.date)) + '</ram:Description>' + (A.due ? '<ram:DueDateDateTime>' + eD(A.due) + '</ram:DueDateDateTime>' : '') + '</ram:SpecifiedTradePaymentTerms>' +
+      '<ram:SpecifiedTradeSettlementHeaderMonetarySummation><ram:LineTotalAmount>' + eA(sg * c.net) + '</ram:LineTotalAmount>' + (c.disc ? '<ram:AllowanceTotalAmount>' + eA(sg * c.disc) + '</ram:AllowanceTotalAmount>' : '') +
+      '<ram:TaxBasisTotalAmount>' + eA(sg * c.net2) + '</ram:TaxBasisTotalAmount><ram:TaxTotalAmount currencyID="EUR">' + eA(sg * c.vat) + '</ram:TaxTotalAmount><ram:GrandTotalAmount>' + eA(sg * c.gross) + '</ram:GrandTotalAmount>' +
+      (ded ? '<ram:TotalPrepaidAmount>' + eA(ded) + '</ram:TotalPrepaidAmount>' : '') + '<ram:DuePayableAmount>' + eA(pay) + '</ram:DuePayableAmount></ram:SpecifiedTradeSettlementHeaderMonetarySummation>' +
+      (sto && A.stornoOfNr ? '<ram:InvoiceReferencedDocument><ram:IssuerAssignedID>' + eX(A.stornoOfNr) + '</ram:IssuerAssignedID>' + (A.stornoOfDate ? '<ram:FormattedIssueDateTime><qdt:DateTimeString format="102">' + String(A.stornoOfDate).replace(/-/g, '') + '</qdt:DateTimeString></ram:FormattedIssueDateTime>' : '') + '</ram:InvoiceReferencedDocument>' : '') +
+      '</ram:ApplicableHeaderTradeSettlement></rsm:SupplyChainTradeTransaction></rsm:CrossIndustryInvoice>';
+  }
+  function eWanted(x, isRe) { return !!(isRe && x && x.ckind !== 'privat' && !x.origPdf && (x.status === 'Gestellt' || x.status === 'Bezahlt' || reType(x) === 'storno')); }
   /** Sucht eine eingebettete E-Rechnung (XML-Anhang) in einem PDF. @returns {Promise<?string>} */
   async function pdfXml(blob) {
     if (!window.pdfjsLib) await loadScript(PDFJS_SRC);
@@ -1414,6 +1487,9 @@ textarea { width: 100%; padding: 10px 12px; background: var(--surface); border: 
     else if (viewing && viewing.reId) { var rg = state.data.rechnungen.find(function (x) { return x.id === viewing.reId; }); $('#viewerMsg').textContent = (rg && rg.email ? 'Senden an ' + rg.email + '. ' : 'Beim Kunden ist keine E-Mail-Adresse eingetragen. ') + (canShare ? '„Senden“ öffnet die Auswahl (E-Mail, WhatsApp …) mit dem PDF als Anhang.' : WEBMAIL[mailWeb()] ? '„Senden“ speichert das PDF und öffnet ' + WEBMAIL[mailWeb()].name + ' – Empfänger, Betreff und Text kannst du dann kopieren.' : '„Senden“ speichert das PDF und öffnet deine E-Mail – hänge die Datei dort an.'); }
     var fbx = viewing && (viewing.reId ? state.data.rechnungen.find(function (x) { return x.id === viewing.reId; }) : viewing.angId ? state.data.angebote.find(function (x) { return x.id === viewing.angId; }) : null);
     $('#viewerFb').hidden = !(fbx && fb48Needed(fbx, !!viewing.reId)); if ($('#fbWith')) $('#fbWith').checked = true;
+    var ew = fbx && eWanted(fbx, !!viewing.reId), em = ew ? eMissing(fbx, setting('firma')) : [];
+    $('#viewerE').hidden = !ew || em.length > 0; if ($('#eWith')) $('#eWith').checked = true;
+    $('#viewerEMiss').hidden = !em.length; if (em.length) $('#viewerEMiss').textContent = 'E-Rechnung (XRechnung) geht noch nicht mit – es fehlt: ' + em.join(', ') + '. Ergänzen unter „Firma & Einstellungen“ bzw. in der Rechnung.';
     if (viewing && viewing.angId) { var ag = state.data.angebote.find(function (x) { return x.id === viewing.angId; }); $('#viewerMsg').textContent = (ag && ag.email ? 'Senden an ' + ag.email + '. ' : 'Beim Kunden ist keine E-Mail-Adresse eingetragen. ') + (canShare ? '„Senden“ öffnet die Auswahl (E-Mail, WhatsApp …) mit dem PDF als Anhang.' : WEBMAIL[mailWeb()] ? '„Senden“ speichert das PDF und öffnet ' + WEBMAIL[mailWeb()].name + ' – Empfänger, Betreff und Text kannst du dann kopieren.' : '„Senden“ speichert das PDF und öffnet deine E-Mail – hänge die Datei dort an.'); }
   }
   async function angView(id) {
@@ -1481,7 +1557,11 @@ textarea { width: 100%; padding: 10px 12px; background: var(--surface); border: 
     if (!viewing || !(viewing.angId || viewing.reId)) return;
     var isRe = !!viewing.reId, x = isRe ? state.data.rechnungen.find(function (g) { return g.id === viewing.reId; }) : state.data.angebote.find(function (g) { return g.id === viewing.angId; }); if (!x) return;
     var m = isRe ? reMailParts(x, calcAng(x)) : mailParts(x, calcAng(x)), file = new File([viewing.blob], viewing.name, { type: 'application/pdf' }), shared = false;
-    var files = [file], fbF = null;
+    var files = [file], fbF = null, eF = null;
+    if (isRe && eWanted(x, true) && !eMissing(x, setting('firma')).length && $('#eWith') && $('#eWith').checked) {
+      eF = new File([xrechnung(x, setting('firma'))], viewing.name.replace(/\.pdf$/i, '') + '-XRechnung.xml', { type: 'application/xml' }); files.push(eF);
+      m.body += '\n\nDie Rechnung liegt zusätzlich als E-Rechnung (XRechnung, XML) bei.';
+    }
     if (fb48Needed(x, isRe) && $('#fbWith') && $('#fbWith').checked) {
       var fbb = await fileBlob(fb48().fileId);
       if (fbb) { fbF = new File([fbb], 'Freistellungsbescheinigung-48b' + (fbb.type === 'application/pdf' ? '.pdf' : '.jpg'), { type: fbb.type || 'image/jpeg' }); files.push(fbF); m.body += '\n\nAnbei auch meine Freistellungsbescheinigung nach § 48b EStG.'; }
@@ -1493,20 +1573,22 @@ textarea { width: 100%; padding: 10px 12px; background: var(--surface); border: 
     if (shared) { if (isRe) toast(RE_LABEL[reType(x)] + ' ' + (x.nr || '') + ' geteilt'); else await angMarkSent(x.id); closeViewer(); return; }
     try { await saveFile(viewing.name, viewing.blob, 'application/pdf'); } catch (e) { if (e && e.code === 'declined') return; }
     if (fbF) { try { await saveFile(fbF.name, fbF, fbF.type); await fb48Mark(x.name); } catch (e) { fbF = null; } }
+    if (eF) { try { await saveFile(eF.name, eF, eF.type); } catch (e) { eF = null; } }
     var wm = WEBMAIL[mailWeb()];
     if (wm) {
       // Webmail (GMX, WEB.DE …): Postfach im neuen Tab öffnen, Empfänger/Betreff/Text zum Kopieren anbieten
       var wurl = wm.compose ? wm.compose(x.email || '', m.sub, m.body) : wm.url;
       try { window.open(wurl, '_blank', 'noopener'); } catch (e) { }
-      mailBox(x.email || '', m.sub, m.body, wm.name, viewing.name + (fbF ? ' und ' + fbF.name : ''), wurl);
+      mailBox(x.email || '', m.sub, m.body, wm.name, [viewing.name].concat(eF ? [eF.name] : [], fbF ? [fbF.name] : []).join(', '), wurl);
       $('#viewerMsg').textContent = '';
       if (!isRe && x.status === 'Entwurf') $('#viewerMark').hidden = false;
       return;
     }
     var href = 'mailto:' + encodeURIComponent(x.email || '') + '?subject=' + encodeURIComponent(m.sub) + '&body=' + encodeURIComponent(m.body);
     try { var w = window.open(href, '_blank'); if (!w) location.href = href; } catch (e) { try { location.href = href; } catch (e2) { } }
-    mailBox(x.email || '', m.sub, m.body, '', viewing.name + (fbF ? ' und ' + fbF.name : ''), '');
-    $('#viewerMsg').textContent = 'PDF gespeichert (' + viewing.name + (fbF ? ' und ' + fbF.name : '') + '). Im E-Mail-Programm ' + (fbF ? 'beide Dateien' : 'die Datei') + ' anhängen und absenden' + (x.email ? '' : ' – die Adresse des Kunden fehlt noch') + '. Danach hier bestätigen. Öffnet sich keine E-Mail, kopiere die Adresse ' + (x.email || '') + ' von Hand.';
+    mailBox(x.email || '', m.sub, m.body, '', [viewing.name].concat(eF ? [eF.name] : [], fbF ? [fbF.name] : []).join(', '), '');
+    var allF = [viewing.name].concat(eF ? [eF.name] : [], fbF ? [fbF.name] : []);
+    $('#viewerMsg').textContent = 'Gespeichert: ' + allF.join(', ') + '. Im E-Mail-Programm ' + (allF.length > 1 ? 'alle Dateien' : 'die Datei') + ' anhängen und absenden' + (x.email ? '' : ' – die Adresse des Kunden fehlt noch') + '. Danach hier bestätigen. Öffnet sich keine E-Mail, kopiere die Adresse ' + (x.email || '') + ' von Hand.';
     if (!isRe && x.status === 'Entwurf') $('#viewerMark').hidden = false;
   }
   /** PDF einer Rechnung: Entwurf (aus dem offenen Formular) als Vorschau, gestellte zum Senden. */
@@ -1526,7 +1608,7 @@ textarea { width: 100%; padding: 10px 12px; background: var(--surface); border: 
   }
   function closeViewer() {
     if (viewing && viewing.own) { try { URL.revokeObjectURL(viewing.url); } catch (e) { } }
-    viewing = null; $('#viewerBody').innerHTML = ''; $('#viewer').hidden = true; $('#viewerFb').hidden = true; $('#viewerMail').hidden = true;
+    viewing = null; $('#viewerBody').innerHTML = ''; $('#viewer').hidden = true; $('#viewerFb').hidden = true; $('#viewerE').hidden = true; $('#viewerEMiss').hidden = true; $('#viewerMail').hidden = true;
   }
   async function viewerSave() {
     if (!viewing) return;
@@ -2510,6 +2592,7 @@ textarea { width: 100%; padding: 10px 12px; background: var(--surface); border: 
       '<div class="field"><label for="k-name">Name</label><input id="k-name" type="text" autocomplete="off" value="' + esc(v.name) + '"></div>' +
       '<div class="field"><label for="k-ckind">Kundenart</label><select id="k-ckind"><option value="privat"' + (v.ckind === 'privat' ? ' selected' : '') + '>Privatkunde</option><option value="firma"' + (v.ckind !== 'privat' ? ' selected' : '') + '>Firma</option></select></div>' +
       '<div class="field"><label for="k-addr">Adresse</label><input id="k-addr" type="text" autocomplete="off" placeholder="Straße, PLZ Ort" value="' + esc(v.address) + '"></div>' +
+      '<div class="field"><label for="k-vat">USt-IdNr. oder Handelsregister-Nr. (nur Firmen, für E-Rechnung)</label><input id="k-vat" type="text" autocomplete="off" placeholder="z. B. DE123456789 oder HRB 12345" value="' + esc(v.vatid) + '"></div>' +
       '<div class="grid2 stack"><div class="field"><label for="k-phone">Telefon</label><input id="k-phone" type="tel" autocomplete="off" value="' + esc(v.phone) + '"></div><div class="field"><label for="k-email">E-Mail</label><input id="k-email" type="text" inputmode="email" autocomplete="off" value="' + esc(v.email) + '"></div></div>' +
       '<div class="field"><label for="k-note">Notiz</label><input id="k-note" type="text" autocomplete="off" value="' + esc(v.note) + '"></div>' +
       (st && st.auftraege.length ? '<div class="field trip"><span class="lbl">Aufträge</span><table class="nk"><tbody>' + st.auftraege.map(function (a) { return '<tr><td>' + esc(a.title) + (a.site ? ' · ' + esc(a.site) : '') + '</td><td class="num">' + esc(a.status) + '</td></tr>'; }).join('') + '</tbody></table><p class="hint" style="margin:6px 0 0">Umsatz ' + money(st.umsatz) + (st.offen ? ' · offen ' + money(st.offen) : '') + '</p></div>' : '') +
@@ -3302,7 +3385,7 @@ textarea { width: 100%; padding: 10px 12px; background: var(--surface); border: 
     if (draft.coll === 'kunden') {
       if (!val('k-name')) return formErr('Bitte den Namen eintragen.');
       var dup = kundeByName(val('k-name')); if (dup && dup.id !== draft.id) return formErr('Diesen Kunden gibt es schon.');
-      obj = { name: val('k-name'), ckind: val('k-ckind'), address: val('k-addr'), phone: val('k-phone'), email: val('k-email'), note: val('k-note') };
+      obj = { name: val('k-name'), ckind: val('k-ckind'), address: val('k-addr'), phone: val('k-phone'), email: val('k-email'), vatid: val('k-vat'), note: val('k-note') };
     } else if (draft.coll === 'notizen') {
       if (!val('n-text')) { $('#n-text').focus(); return formErr('Bitte etwas notieren.'); }
       obj = Object.assign({ text: val('n-text'), date: draft.date || today() }, noteLink(val('n-link')));

@@ -124,6 +124,8 @@ App öffnen: https://fliese715.github.io/belegbuch/
   Betrag auch, wenn er im PDF-Text vor „Gesamtbetrag“ steht; die eigene Adresse wird auch als „Kirchstr.“ erkannt.
 - **Beleg-PDF ansehen:** PDFs von Belegen und Ordnern zeichnet die App selbst (pdf.js, Seiten als Bilder), weil
   Android-Browser PDFs im Rahmen nicht zeigen; pdf.js liegt im Offline-Speicher der installierten App.
+- **E-Rechnung (XRechnung 3.0, CII):** beim Senden gestellter Rechnungen an Firmen als XML neben dem PDF (abwählbar); § 13b = Kategorie AE,
+  Abschlag 326, Storno 381; nennt fehlende Pflichtangaben (u. a. USt-IdNr./HR-Nr. des Kunden bei § 13b, Feld in „Kunden“).
 - **Automatischer Abgleich über GitHub:** Datensicherung → GitHub-Schlüssel (Recht „repo“); App legt privates Repo `ffh-daten` an.
   daten.json (wie Abgleich-Datei, verschlüsselt mit Passwort), dateien/<id>.json, eingang/*.json (von Claude, Klartext, wird übernommen
   und gelöscht). Abgleich beim Start, beim Zurückkehren, 4 s nach Änderungen, alle 5 min; Löschungen mit Rückfrage. Nur installierte App.

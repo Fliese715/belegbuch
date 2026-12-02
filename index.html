@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#1747a6"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><style>:root{color-scheme:light;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}body{margin:0;font:14px system-ui,sans-serif}img{max-width:100%}[hidden]{display:none!important}</style></head><body><script>window.APP_BUILD = "02.12.2026 14:17";</script><!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#1747a6"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><style>:root{color-scheme:light;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}body{margin:0;font:14px system-ui,sans-serif}img{max-width:100%}[hidden]{display:none!important}</style></head><body><script>window.APP_BUILD = "02.12.2026 14:36";</script><!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <title>FFH Bau und Büro</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
@@ -173,7 +173,7 @@ canvas.sig { display: block; width: 100%; max-width: 420px; height: 130px; backg
 .row.geladen { border-left: 4px solid var(--accent); }
 .geladen-note { border: 1px solid var(--accent); border-radius: 10px; padding: 8px 12px; margin: 0 0 12px; color: var(--accent); font-weight: 600; }
 .todo button.vip { border: 2px solid var(--bad, #c0392b); }
-.syncask { border: 2px solid var(--bad); border-radius: 12px; padding: 10px 14px; }
+.syncask { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(12px + env(safe-area-inset-bottom, 0px)); z-index: 70; width: min(560px, calc(100% - 24px)); max-height: 70vh; overflow: auto; background: var(--surface); border: 2px solid var(--bad); border-radius: 12px; padding: 10px 14px; box-shadow: 0 6px 24px rgba(0,0,0,.25); }
 .syncask ul { margin: 6px 0; padding-left: 18px; }
 .mailbox { border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; margin: 8px 0 0; }
 .mailbox ol { margin: 4px 0 8px; padding-left: 20px; }
@@ -551,6 +551,21 @@ textarea { width: 100%; padding: 10px 12px; background: var(--surface); border: 
       </div>
       <h2 class="section-h">App-Version</h2>
       <div class="field" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span class="hint" id="appVer" style="flex:1 1 200px"></span><button type="button" class="btn small" data-act="app-update" id="appUpd">Nach neuer Version suchen</button></div>
+      <h2 class="section-h">Automatischer Abgleich (GitHub)</h2>
+      <div id="ghBox">
+        <div id="ghSetup">
+          <p class="hint" style="margin:0 0 8px">Handy und Laptop gleichen dann von selbst ab – beim Öffnen und nach jeder Änderung. Deine Daten liegen in einem privaten Repo „ffh-daten“ in deinem GitHub-Konto, mit Passwort verschlüsselt. Von Claude vorbereitete Rechnungen und Belege kommen dort auch von selbst an.</p>
+          <ol class="hint" style="margin:0 0 8px;padding-left:20px"><li>Bei GitHub anmelden und <a href="https://github.com/settings/tokens/new?scopes=repo&amp;description=FFH%20Bau%20und%20B%C3%BCro" target="_blank" rel="noopener">hier einen Schlüssel erstellen</a> (Haken bei „repo“ ist schon gesetzt, Ablauf z. B. „No expiration“), unten „Generate token“.</li><li>Den Schlüssel (beginnt mit „ghp_“) kopieren und hier einfügen.</li><li>Auf jedem Gerät einmal so verbinden – mit demselben Passwort.</li></ol>
+          <div class="field" style="margin:0"><label for="ghToken">GitHub-Schlüssel</label><input id="ghToken" type="password" autocomplete="off" placeholder="ghp_…"></div>
+          <button type="button" class="btn primary" data-act="gh-connect" style="margin-top:8px">Verbinden</button>
+        </div>
+        <div id="ghActive" hidden>
+          <p class="hint" id="ghInfo" style="margin:0 0 8px"></p>
+          <button type="button" class="btn" data-act="gh-sync">Jetzt abgleichen</button>
+          <button type="button" class="btn danger" data-act="gh-off">Trennen</button>
+        </div>
+        <p class="hint" id="ghMsg" role="status" style="margin:6px 0 0"></p>
+      </div>
       <h2 class="section-h">Abgleich zwischen Geräten</h2>
       <div class="syncbox">
         <p class="hint" id="syncInfo" style="margin:0"></p>
@@ -558,7 +573,6 @@ textarea { width: 100%; padding: 10px 12px; background: var(--surface); border: 
         <div class="field" style="margin:0"><label for="syncFile">1. Abgleich-Datei laden</label><input type="file" id="syncFile"></div>
         <button type="button" class="btn" data-act="sync-save">2. Abgleich-Datei speichern</button>
         <p class="hint" id="syncMsg" style="margin:0"></p>
-        <div class="syncask" id="syncAsk" role="alertdialog" aria-label="Löschen beim Abgleich" hidden></div>
       </div>
     </section>
 
@@ -641,6 +655,7 @@ textarea { width: 100%; padding: 10px 12px; background: var(--surface); border: 
   <div class="actions"><button type="button" class="btn" id="viewerShare" data-act="viewer-share" hidden>Mit anderer App öffnen</button><button type="button" class="btn cta" id="viewerSave" data-act="viewer-save">Auf dem Gerät speichern</button>
     <button type="button" class="btn" id="viewerMark" data-act="viewer-mark" hidden>Als versendet markieren</button><button type="button" class="btn primary" id="viewerSend" data-act="viewer-send" hidden>Senden</button><button type="button" class="btn primary" id="viewerIssue" data-act="viewer-issue" hidden>✓ Rechnung jetzt stellen</button></div>
 </div></div>
+<div class="syncask" id="syncAsk" role="alertdialog" aria-label="Löschen beim Abgleich" hidden></div>
 <div class="overlay" id="calc" hidden><div class="sheet calc" role="dialog" aria-modal="true" aria-labelledby="calcT">
   <div class="viewer-h"><h2 id="calcT">Rechner</h2><button type="button" class="btn small" data-act="calc-close">Schließen</button></div>
   <div class="calc-disp"><div class="calc-expr" id="calcExpr"></div><output class="calc-res" id="calcRes" aria-live="polite">0</output></div>
@@ -812,7 +827,7 @@ textarea { width: 100%; padding: 10px 12px; background: var(--surface); border: 
     var row = Object.assign({ id: id }, obj);
     var i = state.data[c].findIndex(function (x) { return x.id === id; });
     if (i >= 0) state.data[c][i] = row; else state.data[c].push(row);
-    saveLocal(); render();
+    saveLocal(); render(); ghSoon();
     return id;
   }
   /** Ändert einzelne Felder eines Dokuments und setzt `_t`. */
@@ -821,7 +836,7 @@ textarea { width: 100%; padding: 10px 12px; background: var(--surface); border: 
     if (DB) { await DB.collection(c).doc(id).update(fields); return; }
     var r = state.data[c].find(function (x) { return x.id === id; });
     if (r) Object.assign(r, fields);
-    saveLocal(); render();
+    saveLocal(); render(); ghSoon();
   }
   /** Löscht ein Dokument und merkt eine Löschmarke vor, damit der Abgleich
    * das Dokument auf anderen Geräten ebenfalls entfernt statt es zurückzubringen. */
@@ -830,7 +845,7 @@ textarea { width: 100%; padding: 10px 12px; background: var(--surface); border: 
     if (DB) { await DB.collection(c).doc(id).delete(); try { await rawSet('settings', 'geloescht', { map: tm, _t: Date.now() }); } catch (e) { } return; }
     state.data[c] = state.data[c].filter(function (x) { return x.id !== id; });
     await rawSet('settings', 'geloescht', { map: tm, _t: Date.now() });
-    saveLocal(); render();
+    saveLocal(); render(); ghSoon();
   }
   /* Schreiben ohne neuen Zeitstempel (für den Abgleich) */
   async function rawSet(c, id, obj) {
@@ -847,6 +862,103 @@ textarea { width: 100%; padding: 10px 12px; background: var(--surface); border: 
   /* ---------- 3 Abgleich zwischen Geräten über eine Abgleich-Datei ---------- */
   var SYNC_NAME = 'belegbuch-abgleich.json', syncHandle = null;
   function syncText() { return JSON.stringify({ app: 'belegbuch', v: 1, exported: new Date().toISOString(), data: state.data }); }
+  /* ---------- Automatischer Abgleich über ein privates GitHub-Repo (nur installierte App) ----------
+   * Gerät: localStorage belegbuch:gh = {token, owner, repo, last, err}.
+   * Repo-Inhalt: daten.json (wie Abgleich-Datei ohne Fotos, verschlüsselt wenn Passwort gesetzt),
+   * dateien/<id>.json (je Foto/PDF eine Datei, ebenso verschlüsselt, unveränderlich),
+   * eingang/*.json (von Claude abgelegte Belege/Rechnungen im Klartext – werden übernommen und gelöscht).
+   * Ablauf: daten.json holen → zusammenführen (syncMerge, Löschungen mit Rückfrage) → fehlende Dateien
+   * holen/hochladen → Eingang übernehmen → daten.json schreiben (bei Konflikt einmal neu). */
+  var GH_API = 'https://api.github.com', ghBusy = false, ghTimer = null, ghAgain = false;
+  function ghCfg() { try { return JSON.parse(localStorage.getItem('belegbuch:gh') || 'null'); } catch (e) { return null; } }
+  function ghSave(c) { try { if (c) localStorage.setItem('belegbuch:gh', JSON.stringify(c)); else localStorage.removeItem('belegbuch:gh'); } catch (e) { } }
+  function ghOn() { var c = ghCfg(); return mode === 'local' && !!(c && c.token && c.owner && c.repo); }
+  function ghSoon() { if (!ghOn()) return; clearTimeout(ghTimer); ghTimer = setTimeout(function () { ghSync(); }, 4000); }
+  async function ghReq(c, method, path, body, raw) {
+    var h = { Authorization: 'Bearer ' + c.token, Accept: raw ? 'application/vnd.github.raw+json' : 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' };
+    var r = await fetch(GH_API + path, { method: method, headers: h, body: body ? JSON.stringify(body) : undefined, cache: 'no-store' });
+    if (r.status === 404) return null;
+    if (!r.ok) { var e = new Error('GitHub ' + r.status); e.status = r.status; throw e; }
+    return raw ? r.text() : (r.status === 204 ? {} : r.json());
+  }
+  function ghPath(c, p) { return '/repos/' + c.owner + '/' + c.repo + '/contents/' + p; }
+  function ghB64(text) { return b64(new TextEncoder().encode(text)); }
+  async function ghPut(c, p, text, sha, msg) { var b = { message: msg || 'FFH Bau und Büro', content: ghB64(text) }; if (sha) b.sha = sha; return ghReq(c, 'PUT', ghPath(c, p), b); }
+  async function ghList(c, dir) { var l = await ghReq(c, 'GET', ghPath(c, dir)); return Array.isArray(l) ? l : []; }
+  /** Verschlüsselt (wenn Passwort) eine einzelne Datei wie eine Sicherung. */
+  async function ghPackFile(id, f) {
+    var plain = JSON.stringify({ app: 'belegbuch', v: 1, exported: new Date().toISOString(), data: {}, files: (function () { var o = {}; o[id] = f; return o; })() });
+    if (!CRYPT) return plain;
+    var iv = crypto.getRandomValues(new Uint8Array(12));
+    var ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv }, CRYPT.key, new TextEncoder().encode(plain));
+    return JSON.stringify({ app: 'belegbuch', v: 2, enc: 'AES-GCM', kdf: 'PBKDF2-SHA256', iter: CRYPT.iter, salt: CRYPT.salt, iv: b64(iv), exported: new Date().toISOString(), data: b64(ct) });
+  }
+  async function ghConnect(token) {
+    var c = { token: token };
+    var me = await ghReq(c, 'GET', '/user'); if (!me || !me.login) throw new Error('Schlüssel ungültig');
+    c.owner = me.login; c.repo = 'ffh-daten';
+    var rp = await ghReq(c, 'GET', '/repos/' + c.owner + '/' + c.repo);
+    if (!rp) await ghReq(c, 'POST', '/user/repos', { name: c.repo, private: true, auto_init: true, description: 'Daten von FFH Bau und Büro (automatischer Abgleich)' });
+    else if (!rp.private) throw new Error('Das Repo ' + c.owner + '/' + c.repo + ' ist öffentlich – bitte auf privat stellen.');
+    ghSave(c); return c;
+  }
+  async function ghSync() {
+    if (!ghOn()) return; if (ghBusy) { ghAgain = true; return; }
+    ghBusy = true; var c = ghCfg(), n = null, tries = 0;
+    renderGh('Gleicht ab …');
+    try {
+      while (true) {
+        tries++;
+        var root = await ghList(c, ''), dEnt = root.find(function (x) { return x.name === 'daten.json'; });
+        if (dEnt) { var txt = await ghReq(c, 'GET', ghPath(c, 'daten.json'), null, true); if (txt) n = await syncMerge(txt); }
+        // Eingang (von Claude): übernehmen und löschen
+        var inbox = (await ghList(c, 'eingang')).filter(function (x) { return /\.json$/.test(x.name); });
+        for (var j = 0; j < inbox.length; j++) {
+          try {
+            var it = await ghReq(c, 'GET', ghPath(c, 'eingang/' + inbox[j].name), null, true), fo = new File([it], inbox[j].name, { type: 'application/json' });
+            var parsed = JSON.parse(it), dd = parsed.data || {};
+            if ((dd.rechnungen || []).length || (dd.kunden || []).length || (dd.auftraege || []).length) await reImport(fo);
+            if ((dd.belege || []).length) await belegImport(fo);
+            await ghReq(c, 'DELETE', ghPath(c, 'eingang/' + inbox[j].name), { message: 'übernommen', sha: inbox[j].sha });
+            toast('Von Claude übernommen: ' + inbox[j].name.replace(/\.json$/, ''));
+          } catch (e) { }
+        }
+        // Dateien: fehlende holen, eigene hochladen
+        var remote = {}; (await ghList(c, 'dateien')).forEach(function (x) { remote[x.name.replace(/\.json$/, '')] = 1; });
+        var ids = fileIds();
+        for (var i = 0; i < ids.length; i++) {
+          var id = ids[i];
+          if (!FILES[id] && remote[id]) { try { var ft = await ghReq(c, 'GET', ghPath(c, 'dateien/' + id + '.json'), null, true); var u = await unpack(ft); await importFiles(u.files); } catch (e) { } }
+          else if (FILES[id] && !remote[id]) { try { var fl = await idbGet('files', id); if (fl && fl.blob) await ghPut(c, 'dateien/' + id + '.json', await ghPackFile(id, { type: fl.blob.type || '', name: fl.name || '', b64: b64(await fl.blob.arrayBuffer()) }), null, 'Datei ' + id); } catch (e) { } }
+        }
+        try { await ghPut(c, 'daten.json', await packText(false), dEnt && dEnt.sha, 'Abgleich ' + (navigator.userAgent.indexOf('Android') >= 0 ? 'Handy' : 'Gerät')); break; }
+        catch (e) { if ((e.status === 409 || e.status === 422) && tries < 3) continue; throw e; }
+      }
+      c = ghCfg() || c; c.last = stamp(); c.err = ''; ghSave(c);
+      syncNote(stamp() + ' (GitHub)');
+      renderGh(n && (n.add || n.upd || n.del) ? syncMsg(n) : '');
+    } catch (e) {
+      c = ghCfg() || c; c.err = e && e.status === 401 ? 'GitHub-Schlüssel abgelaufen oder ungültig – bitte neu eintragen.' : e && e.code ? unpackErr(e) : !navigator.onLine ? 'Kein Internet – gleicht ab, sobald wieder online.' : 'Abgleich ging nicht (' + (e && e.message || 'Fehler') + ').';
+      ghSave(c); renderGh();
+    } finally {
+      ghBusy = false; renderMode();
+      if (ghAgain) { ghAgain = false; ghSoon(); }
+    }
+  }
+  function renderGh(extra) {
+    var el = $('#ghInfo'); if (!el) return; var c = ghCfg();
+    if (mode === 'db') { $('#ghBox').innerHTML = '<p class="hint" style="margin:0">Der automatische Abgleich läuft in der installierten App (Handy, Laptop). Diese Version in Claude ist davon getrennt.</p>'; return; }
+    $('#ghSetup').hidden = !!(c && c.token); $('#ghActive').hidden = !(c && c.token);
+    if (c && c.token) el.textContent = 'Verbunden mit ' + c.owner + '/' + c.repo + (CRYPT ? ' (verschlüsselt)' : ' – Tipp: Passwort setzen, dann liegen die Daten dort verschlüsselt') + '. ' +
+      (extra && /Gleicht/.test(extra) ? extra : 'Letzter Abgleich: ' + (c.last || 'noch nie') + '.' + (c.err ? ' ⚠ ' + c.err : '') + (extra ? ' ' + extra : ''));
+    renderMode();
+  }
+  async function ghConnectUi() {
+    var t = val('ghToken'), msg = $('#ghMsg'); if (!t) { msg.textContent = 'Bitte den Schlüssel einfügen.'; return; }
+    msg.textContent = 'Verbinde …';
+    try { await ghConnect(t.trim()); $('#ghToken').value = ''; msg.textContent = ''; renderGh(); ghStart(); }
+    catch (e) { msg.textContent = e && e.status === 401 ? 'Der Schlüssel stimmt nicht.' : e && e.status === 403 ? 'Dem Schlüssel fehlt das Recht „repo“.' : (e && e.message) || 'Verbinden ging nicht.'; }
+  }
   /** „Nach neuer Version suchen“: Service Worker fragen; gibt es eine neue Fassung, lädt die App neu. */
   async function appUpdate(btn) {
     btn.disabled = true; btn.textContent = 'Suche …';
@@ -862,6 +974,7 @@ textarea { width: 100%; padding: 10px 12px; background: var(--surface); border: 
   function renderSync() {
     var av = $('#appVer'); if (av) av.textContent = window.APP_BUILD ? 'Installierte App, Stand ' + window.APP_BUILD + ' Uhr.' : 'Version in Claude (immer aktuell).';
     var au2 = $('#appUpd'); if (au2) au2.hidden = !window.APP_BUILD || !('serviceWorker' in navigator);
+    renderGh();
     var el = $('#syncInfo'); if (!el) return;
     var last = ''; try { last = localStorage.getItem('belegbuch:lastsync') || ''; } catch (e) { }
     el.textContent = (mode === 'db' ? 'Diese Ansicht speichert in deinem Claude-Konto.' : 'Diese Ansicht speichert nur auf diesem Gerät.') + ' Letzter Abgleich hier: ' + (last || 'noch nie') + '.';
@@ -1002,6 +1115,8 @@ textarea { width: 100%; padding: 10px 12px; background: var(--surface); border: 
     state.data.belege.forEach(function (b) { if (b.photoId) ids[b.photoId] = true; });
     state.data.dokumente.forEach(function (d) { if (d.fileId) ids[d.fileId] = true; });
     state.data.auftraege.forEach(function (a) { (a.photos || []).forEach(function (f) { if (f.id) ids[f.id] = true; }); });
+    state.data.rechnungen.forEach(function (r) { if (r.origPdf) ids[r.origPdf] = true; });
+    var fs = state.data.settings.find(function (x) { return x.id === 'freistellung'; }); if (fs && fs.fileId) ids[fs.fileId] = true;
     return Object.keys(ids);
   }
   /** Alle verwiesenen Dateien als {id: {type, name, b64}} für Sicherung und Abgleich. */
@@ -1737,7 +1852,8 @@ textarea { width: 100%; padding: 10px 12px; background: var(--surface); border: 
   /* ---------- 4 Darstellung ---------- */
   function renderMode() {
     var el = $('#mode'), t;
-    if (mode === 'local') t = 'Nur auf diesem Gerät gespeichert · Abgleich per Datei (Menü › Datensicherung)';
+    if (mode === 'local' && ghOn()) { var gc = ghCfg(); t = ghBusy ? 'Gleicht über GitHub ab …' : gc.err ? '⚠ Abgleich über GitHub gestört – Menü › Datensicherung' : 'Automatischer Abgleich über GitHub · zuletzt ' + (gc.last || 'noch nie'); }
+    else if (mode === 'local') t = 'Nur auf diesem Gerät gespeichert · Abgleich per Datei (Menü › Datensicherung)';
     else if (state.err) t = 'Zugriff nicht möglich';
     else if (mode === 'db' && allLoaded()) t = 'Synchron gespeichert';
     else if (state.slow) t = 'Daten noch nicht erreichbar';
@@ -5125,6 +5241,9 @@ var XS = [20, 29, 120, 138, 154, 172, 190], top = y - 4;
       if (act === 'note-add') { noteAdd(); return; }
       if (act === 'mail-copy') { mailCopy(a.dataset.k); return; }
       if (act === 'app-update') { appUpdate(a); return; }
+      if (act === 'gh-connect') { ghConnectUi(); return; }
+      if (act === 'gh-sync') { ghSync(); return; }
+      if (act === 'gh-off') { if (!a.classList.contains('armed')) { a.classList.add('armed'); a.textContent = 'Wirklich trennen? (Daten bleiben)'; return; } ghSave(null); renderGh(); $('#ghMsg').textContent = 'Getrennt. Die Daten auf diesem Gerät und im Repo bleiben erhalten.'; return; }
       if (act === 'fb48-view') { var fb = fb48(); if (fb.fileId) openFile(fb.fileId, /pdf/.test(fb.type) ? 'pdf' : 'img', 'Freistellungsbescheinigung'); return; }
       if (act === 'note-pdf') { notePdf(a.dataset.id); return; }
       if (act === 'calc-open') { calcOpen(); return; }
@@ -5451,6 +5570,17 @@ var XS = [20, 29, 120, 138, 154, 172, 190], top = y - 4;
     render();
     if (mode === 'local') openWanted();
     initBackup();
+    if (ghOn()) ghStart();
+  }
+  var ghStarted = false;
+  function ghStart() {
+    if (ghStarted) return; ghStarted = true;
+    {
+      setTimeout(ghSync, 1500);
+      document.addEventListener('visibilitychange', function () { if (!document.hidden) ghSoon(); });
+      window.addEventListener('online', function () { ghSoon(); });
+      setInterval(function () { if (!document.hidden) ghSync(); }, 5 * 60 * 1000);
+    }
   }
   init();
 })();

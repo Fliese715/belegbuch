@@ -124,6 +124,9 @@ App öffnen: https://fliese715.github.io/belegbuch/
   Betrag auch, wenn er im PDF-Text vor „Gesamtbetrag“ steht; die eigene Adresse wird auch als „Kirchstr.“ erkannt.
 - **Beleg-PDF ansehen:** PDFs von Belegen und Ordnern zeichnet die App selbst (pdf.js, Seiten als Bilder), weil
   Android-Browser PDFs im Rahmen nicht zeigen; pdf.js liegt im Offline-Speicher der installierten App.
+- **Automatischer Abgleich über GitHub:** Datensicherung → GitHub-Schlüssel (Recht „repo“); App legt privates Repo `ffh-daten` an.
+  daten.json (wie Abgleich-Datei, verschlüsselt mit Passwort), dateien/<id>.json, eingang/*.json (von Claude, Klartext, wird übernommen
+  und gelöscht). Abgleich beim Start, beim Zurückkehren, 4 s nach Änderungen, alle 5 min; Löschungen mit Rückfrage. Nur installierte App.
 - **Updates der installierten App:** Service Worker lädt eigene Dateien am Browser-Cache vorbei, prüft beim Zurückkehren in die App
   auf neue Fassung und lädt dann neu; „Datensicherung“ zeigt den Stand (window.APP_BUILD) und hat „Nach neuer Version suchen“.
 - **Senden über Webmail (Laptop):** Firma & Einstellungen → „E-Mail auf diesem Gerät“ (localStorage belegbuch:ui-mail: gmx, webde,

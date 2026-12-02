@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#1747a6"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><style>:root{color-scheme:light;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}body{margin:0;font:14px system-ui,sans-serif}img{max-width:100%}[hidden]{display:none!important}</style></head><body><script>window.APP_BUILD = "02.12.2026 23:22";</script><!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#1747a6"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><style>:root{color-scheme:light;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}body{margin:0;font:14px system-ui,sans-serif}img{max-width:100%}[hidden]{display:none!important}</style></head><body><script>window.APP_BUILD = "02.12.2026 23:45";</script><!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <title>FFH Bau und Büro</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
@@ -1898,9 +1898,12 @@ textarea { width: 100%; padding: 10px 12px; background: var(--surface); border: 
             var up = { status: d.status }; if (d.paidAt) up.paidAt = d.paidAt; else if (ex.paidAt) up.paidAt = DB ? null : undefined;
             await patch('rechnungen', ex.id, up); if (!d.paidAt && !DB) delete ex.paidAt; n.upd = (n.upd || 0) + 1; continue;
           }
-          if (ex && c === 'auftraege' && Number(d.siteKm) > 0 && !(Number(ex.siteKm) > 0)) {
-            var kp = { siteKm: d.siteKm, visits: d.visits || 1 }; if (d.kmNote) kp.kmNote = d.kmNote;
-            await patch('auftraege', ex.id, kp); n.km = (n.km || 0) + 1; continue;
+          if (ex && c === 'auftraege' && d.nurKm) {
+            var kp = {};
+            if (Number(d.siteKm) > 0 && !(Number(ex.siteKm) > 0)) { kp.siteKm = d.siteKm; kp.visits = d.visits || 1; if (d.kmNote) kp.kmNote = d.kmNote; n.km = (n.km || 0) + 1; }
+            if (Number(d.diesel) > 0 && !(Number(ex.diesel) > 0)) { kp.diesel = d.diesel; if (d.dieselNote) kp.dieselNote = d.dieselNote; n.dsl = (n.dsl || 0) + 1; }
+            if (Object.keys(kp).length) await patch('auftraege', ex.id, kp);
+            continue;
           }
           if (ex || d.nurKm) { if (c === 'rechnungen') skip++; continue; }
           if (c === 'kunden' && kundeByName(d.name)) continue;
@@ -1915,8 +1918,8 @@ textarea { width: 100%; padding: 10px 12px; background: var(--surface); border: 
       if (!DB) { saveLocal(); render(); }
       msg.textContent = (n.rechnungen ? plural(n.rechnungen, 'Rechnung', 'Rechnungen') + ' übernommen' : n.km ? 'Keine neue Rechnung' : 'Keine neue Rechnung') +
         (n.auftraege ? ', ' + plural(n.auftraege, 'Baustelle', 'Baustellen') + ' angelegt' : '') + (n.kunden ? ', ' + plural(n.kunden, 'Kunde', 'Kunden') + ' angelegt' : '') +
-        (n.upd ? ', ' + plural(n.upd, 'Zahlungsstand', 'Zahlungsstände') + ' aktualisiert' : '') + (n.km ? ', Fahrten bei ' + plural(n.km, 'Baustelle', 'Baustellen') + ' eingetragen (geschätzt)' : '') + (skip ? '. ' + plural(skip, 'Rechnung war', 'Rechnungen waren') + ' schon da' : '') + '.' + (n.rechnungen ? ' Nächste Rechnungsnummer: ' + nextReNr() + '.' : '');
-      toast(n.rechnungen ? plural(n.rechnungen, 'Rechnung', 'Rechnungen') + ' übernommen' : n.km ? 'Fahrten eingetragen' : 'Nichts Neues');
+        (n.upd ? ', ' + plural(n.upd, 'Zahlungsstand', 'Zahlungsstände') + ' aktualisiert' : '') + (n.km ? ', Fahrten bei ' + plural(n.km, 'Baustelle', 'Baustellen') + ' eingetragen (geschätzt)' : '') + (n.dsl ? ', Dieselpreis bei ' + plural(n.dsl, 'Baustelle', 'Baustellen') + ' eingetragen' : '') + (skip ? '. ' + plural(skip, 'Rechnung war', 'Rechnungen waren') + ' schon da' : '') + '.' + (n.rechnungen ? ' Nächste Rechnungsnummer: ' + nextReNr() + '.' : '');
+      toast(n.rechnungen ? plural(n.rechnungen, 'Rechnung', 'Rechnungen') + ' übernommen' : n.km || n.dsl ? 'Fahrten/Diesel eingetragen' : 'Nichts Neues');
     } catch (e) { msg.textContent = e && e.code === 'bad' ? 'Das ist keine Datei von FFH Bau und Büro.' : unpackErr(e); }
   }
   async function syncLoad(f) {
@@ -2195,7 +2198,9 @@ textarea { width: 100%; padding: 10px 12px; background: var(--surface); border: 
   function kmRate() { var r = Number(setting('preise').kmRate); return r > 0 ? r : KM_RATE; }
   /** Transporter: Verbrauch (l/100 km) und Dieselpreis (€/l) aus den Einstellungen. */
   function sprit() { var p = setting('preise'), l = Number(p.l100), e = Number(p.diesel); return { l100: l > 0 ? l : SPRIT_L100, preis: e > 0 ? e : SPRIT_PREIS }; }
-  function spritKosten(km) { var s = sprit(), l = r2(km * s.l100 / 100); return { liter: l, eur: r2(l * s.preis) }; }
+  function spritKosten(km, preis) { var s = sprit(), l = r2(km * s.l100 / 100), p = Number(preis) > 0 ? Number(preis) : s.preis; return { liter: l, eur: r2(l * p), preis: p }; }
+  /** Diesel einer Baustelle: Baustellen-Fahrten zum eigenen Preis der Baustelle (falls eingetragen), Einkaufsfahrten zum Standardpreis. */
+  function spritAuftrag(a, kmBau, kmRest) { var x = spritKosten(kmBau, a && a.diesel), y = spritKosten(kmRest || 0); return { liter: r2(x.liter + y.liter), eur: r2(x.eur + y.eur), preis: x.preis }; }
   function targetRate() { var c = CATALOG.find(function (x) { return x.id === 'stunde'; }); return c ? priceFor(c) : 0; }
   function hoursOf(a) { return r2(sum(a.hours || [], function (x) { return Number(x.h) || 0; })); }
   function runningTimer() { return state.data.auftraege.find(function (a) { return Number(a.timer) > 0; }) || null; }
@@ -2218,9 +2223,9 @@ textarea { width: 100%; padding: 10px 12px; background: var(--surface); border: 
     else { erloes = Number(a.amount) || 0; src = 'Auftragswert, noch keine Rechnung'; }
     var lb = siteBelege(a.id);
     var material = sum(lb, function (b) { return klein ? b.gross : b.gross - vatPart(b.gross, b.vat); });
-    var km = siteKmTotal(a) + sum(lb, function (b) { return Number(b.km) || 0; });
+    var kmB = siteKmTotal(a), km = kmB + sum(lb, function (b) { return Number(b.km) || 0; }), sp = spritAuftrag(a, kmB, km - kmB);
     var fahrt = r2(km * kmRate()), roh = r2(erloes - material - fahrt), hours = hoursOf(a);
-    return { erloes: r2(erloes), src: src, material: r2(material), nBelege: lb.length, km: r2(km), fahrt: fahrt, roh: roh, hours: hours, perHour: hours > 0 ? r2(roh / hours) : null, target: targetRate() };
+    return { erloes: r2(erloes), src: src, material: r2(material), nBelege: lb.length, km: r2(km), fahrt: fahrt, sprit: sp, roh: roh, hours: hours, perHour: hours > 0 ? r2(roh / hours) : null, target: targetRate() };
   }
   /** Kurzzeile für die Baustellen-Karte. */
   function nkLine(a) {
@@ -2238,7 +2243,7 @@ textarea { width: 100%; padding: 10px 12px; background: var(--surface); border: 
       '<tr class="sum"><td>Rohertrag</td><td class="num">' + money(n.roh) + '</td></tr>' +
       '<tr><td>Arbeitszeit</td><td class="num">' + (n.hours ? hm(n.hours) + ' Std' : '–') + '</td></tr>' +
       '<tr class="sum"><td>Verdient je Stunde</td><td class="num">' + (n.perHour == null ? '–' : money(n.perHour)) + '</td></tr></tbody></table>' +
-      (n.km > 0 ? '<p class="hint" id="nkSprit" style="margin:6px 0 0">Davon Diesel: ' + fmtQ(spritKosten(n.km).liter) + ' l ≈ ' + money(spritKosten(n.km).eur) + ' (' + fmtQ(sprit().l100) + ' l/100 km × ' + money(sprit().preis) + ' je l)</p>' : '');
+      (n.km > 0 ? '<p class="hint" id="nkSprit" style="margin:6px 0 0">Davon Diesel: ' + fmtQ(n.sprit.liter) + ' l ≈ ' + money(n.sprit.eur) + ' (' + fmtQ(sprit().l100) + ' l/100 km × ' + money(n.sprit.preis) + ' je l' + (Number(a.diesel) > 0 ? ', Preis der Baustelle' : '') + ')</p>' : '');
     if (n.perHour != null) {
       var ok = n.perHour >= n.target;
       h += '<p class="hint" style="margin:6px 0 0"><span class="badge ' + (ok ? 'good' : n.perHour >= n.target * 0.8 ? 'warn' : 'bad') + '">' + (ok ? 'über' : 'unter') + ' deinem Stundensatz von ' + money(n.target) + '</span> Der Stundensatz kommt aus der Preisliste („Stundenlohn Fliesenleger“).</p>';
@@ -2398,7 +2403,7 @@ textarea { width: 100%; padding: 10px 12px; background: var(--surface); border: 
       offen: r2(sum(R.filter(function (x) { return x.status === 'Gestellt' && reType(x) !== 'storno'; }), payable)),
       ausgaben: r2(sum(B, function (b) { return Number(b.gross) || 0; })), vorsteuer: r2(sum(B, function (b) { return vatPart(b.gross, b.vat); })), nBelege: B.length,
       cats: Object.keys(cats).sort(function (a, b) { return cats[b] - cats[a]; }).map(function (k) { return [k, r2(cats[k])]; }),
-      kmMat: r2(kmMat), kmBau: r2(kmBau), hours: r2(hours),
+      kmMat: r2(kmMat), kmBau: r2(kmBau), diesel: (function () { var l = 0, e = 0; A.filter(function (a) { return inY(a.date); }).forEach(function (a) { var x = spritKosten(siteKmTotal(a), a.diesel); l += x.liter; e += x.eur; }); var m = spritKosten(kmMat); return { liter: r2(l + m.liter), eur: r2(e + m.eur) }; })(), hours: r2(hours),
       urlaub: sum(state.data.abwesenheit.filter(function (x) { return x.type === 'urlaub' && inY(x.from); }), absDays), krank: sum(state.data.abwesenheit.filter(function (x) { return x.type === 'krank' && inY(x.from); }), absDays) };
   }
   function jahrRows(d) {
@@ -2407,7 +2412,7 @@ textarea { width: 100%; padding: 10px 12px; background: var(--surface); border: 
       ['Ausgaben (' + plural(d.nBelege, 'Beleg', 'Belege') + ')' + (klein ? '' : ' brutto'), money(d.ausgaben)]];
     if (!klein) rows.push(['darin Vorsteuer', money(d.vorsteuer)]);
     d.cats.forEach(function (c) { rows.push(['  ' + c[0], money(c[1])]); });
-    rows.push(['Gefahrene km (Einkauf ' + fmtQ(d.kmMat) + ', Baustellen ' + fmtQ(d.kmBau) + ')', fmtQ(r2(d.kmMat + d.kmBau)) + ' km'], ['  × ' + money(kmRate()) + ' je km (Richtwert)', money(r2((d.kmMat + d.kmBau) * kmRate()))], ['  davon Diesel ' + fmtQ(spritKosten(d.kmMat + d.kmBau).liter) + ' l (' + fmtQ(sprit().l100) + ' l/100 km × ' + money(sprit().preis) + ')', money(spritKosten(d.kmMat + d.kmBau).eur)], ['Arbeitsstunden', hm(d.hours) + ' Std'], ['Urlaubstage / Krankheitstage', d.urlaub + ' / ' + d.krank + ' AT']);
+    rows.push(['Gefahrene km (Einkauf ' + fmtQ(d.kmMat) + ', Baustellen ' + fmtQ(d.kmBau) + ')', fmtQ(r2(d.kmMat + d.kmBau)) + ' km'], ['  × ' + money(kmRate()) + ' je km (Richtwert)', money(r2((d.kmMat + d.kmBau) * kmRate()))], ['  davon Diesel ' + fmtQ(d.diesel.liter) + ' l (' + fmtQ(sprit().l100) + ' l/100 km, Preis je Baustelle bzw. ' + money(sprit().preis) + ')', money(d.diesel.eur)], ['Arbeitsstunden', hm(d.hours) + ' Std'], ['Urlaubstage / Krankheitstage', d.urlaub + ' / ' + d.krank + ' AT']);
     return rows;
   }
   function kleinHinweis(d) {
@@ -3403,7 +3408,7 @@ textarea { width: 100%; padding: 10px 12px; background: var(--surface); border: 
       '<div class="field" id="forWrap"' + (k === 'lieferant' ? '' : ' hidden') + '><label for="f-for">Für Baustelle (optional)</label><select id="f-for"><option value="">– keine –</option>' + state.data.auftraege.filter(function (x) { return x.kind === 'kunde' && (x.status !== 'Bezahlt' || x.id === v.forId); }).map(function (x) { return '<option value="' + esc(x.id) + '"' + (x.id === v.forId ? ' selected' : '') + '>' + esc(x.title + (x.party ? ' · ' + x.party : '')) + '</option>'; }).join('') + '</select><p class="hint" style="margin:4px 0 0">Belege zu dieser Bestellung zählen dann in der Nachkalkulation der Baustelle.</p></div>' +
       '<div class="field" id="siteWrap"' + (k === 'kunde' ? '' : ' hidden') + '><label for="f-site">Adresse der Baustelle</label><input id="f-site" type="text" autocomplete="off" placeholder="Straße Nr., PLZ Ort" value="' + esc(v.site || (siteFill ? siteFill.addr : '')) + '">' +
         (siteFill ? '<p class="hint" id="siteFillHint" style="margin:4px 0 0">Übernommen aus ' + esc(siteFill.src) + ' – bitte prüfen und speichern.</p>' : '') + '<div class="sitechips" id="siteChips"></div></div>' +
-      '<div class="field trip" id="siteTripWrap"' + (k === 'kunde' ? '' : ' hidden') + '><span class="lbl">Fahrten zur Baustelle (optional)</span><div class="grid2 stack"><div class="field"><label for="f-skm">Strecke einfach (km)</label><input id="f-skm" type="text" inputmode="decimal" autocomplete="off" placeholder="z. B. 12,5" value="' + (Number(v.siteKm) > 0 ? String(v.siteKm).replace('.', ',') : '') + '"></div><div class="field"><label for="f-svis">Anzahl Fahrten (hin und zurück)</label><input id="f-svis" type="text" inputmode="numeric" autocomplete="off" value="' + (Number(v.visits) > 0 ? Number(v.visits) : 1) + '"></div></div><p class="hint" id="siteTotal" style="margin:6px 0 0"></p>' + (v.kmNote ? '<p class="hint" id="kmNote" style="margin:4px 0 0">Geschätzt: ' + esc(v.kmNote) + ' – ändere die Zahl, wenn du es genauer weißt.</p>' : '') + '<button type="button" class="btn small" data-act="site-calc" style="margin-top:8px">Strecke zur Baustelle ermitteln</button><p class="hint" id="siteMsg" style="margin-top:6px"></p></div>' +
+      '<div class="field trip" id="siteTripWrap"' + (k === 'kunde' ? '' : ' hidden') + '><span class="lbl">Fahrten zur Baustelle (optional)</span><div class="grid2 stack"><div class="field"><label for="f-skm">Strecke einfach (km)</label><input id="f-skm" type="text" inputmode="decimal" autocomplete="off" placeholder="z. B. 12,5" value="' + (Number(v.siteKm) > 0 ? String(v.siteKm).replace('.', ',') : '') + '"></div><div class="field"><label for="f-svis">Anzahl Fahrten (hin und zurück)</label><input id="f-svis" type="text" inputmode="numeric" autocomplete="off" value="' + (Number(v.visits) > 0 ? Number(v.visits) : 1) + '"></div></div><div class="field" style="margin-top:8px"><label for="f-sdiesel">Dieselpreis in der Bauzeit (€ je l, leer = Standard)</label><input id="f-sdiesel" type="text" inputmode="decimal" autocomplete="off" value="' + (Number(v.diesel) > 0 ? String(v.diesel).replace('.', ',') : '') + '"></div><p class="hint" id="siteTotal" style="margin:6px 0 0"></p>' + (v.kmNote ? '<p class="hint" id="kmNote" style="margin:4px 0 0">Geschätzt: ' + esc(v.kmNote) + ' – ändere die Zahl, wenn du es genauer weißt.</p>' : '') + (v.dieselNote ? '<p class="hint" style="margin:4px 0 0">Dieselpreis: ' + esc(v.dieselNote) + '</p>' : '') + '<button type="button" class="btn small" data-act="site-calc" style="margin-top:8px">Strecke zur Baustelle ermitteln</button><p class="hint" id="siteMsg" style="margin-top:6px"></p></div>' +
       '<div id="kundeWrap"' + (k === 'kunde' ? '' : ' hidden') + '><div class="field"><label for="f-ckind">Kundenart</label><select id="f-ckind"><option value="firma"' + (v.ckind !== 'privat' ? ' selected' : '') + '>Firma</option><option value="privat"' + (v.ckind === 'privat' ? ' selected' : '') + '>Privatkunde</option></select></div><div class="field"><label for="f-email">E-Mail des Kunden</label><input id="f-email" type="text" inputmode="email" autocomplete="off" value="' + esc(v.email || '') + '"></div><div class="field"><label for="f-addr">Rechnungsadresse</label><input id="f-addr" type="text" autocomplete="off" placeholder="Straße, PLZ Ort" value="' + esc(v.address || '') + '"></div></div>' +
       '<div class="grid2 stack"><div class="field"><label for="f-amount" id="amountLbl">' + (k === 'kunde' ? 'Auftragswert' + NET() + ' (€)' : 'Betrag' + NET() + ' (€)') + '</label><input id="f-amount" type="text" inputmode="decimal" placeholder="0,00" autocomplete="off" value="' + (a ? de(v.amount) : '') + '"></div>' +
       '<div class="field" id="areaWrap"' + (k === 'kunde' ? '' : ' hidden') + '><label for="f-area">Fläche (m²)</label><input id="f-area" type="text" inputmode="decimal" placeholder="optional" autocomplete="off" value="' + (Number(v.area) > 0 ? String(v.area).replace('.', ',') : '') + '"></div></div>' +
@@ -3479,6 +3484,7 @@ textarea { width: 100%; padding: 10px 12px; background: var(--surface); border: 
       if (isNaN(amount) || amount < 0) return formErr('Bitte einen Betrag eintragen, zum Beispiel 1.250,00.');
       obj = { kind: val('f-kind'), title: val('f-title'), party: val('f-party'), amount: Math.round(amount * 100) / 100, status: val('f-status'), site: val('f-kind') === 'kunde' ? val('f-site') : '', email: val('f-kind') === 'kunde' ? val('f-email') : '', ckind: val('f-kind') === 'kunde' ? val('f-ckind') : '', address: val('f-kind') === 'kunde' ? val('f-addr') : '', area: val('f-kind') === 'kunde' && parseNum(val('f-area')) > 0 ? parseNum(val('f-area')) : '', date: val('f-date'), terms: val('f-terms') === 'custom' ? 'custom' : Number(val('f-terms')), due: val('f-due'), note: val('f-note') };
       if (val('f-kind') === 'kunde' && parseNum(val('f-skm')) > 0) { obj.siteKm = Math.round(parseNum(val('f-skm')) * 10) / 10; obj.visits = Math.max(1, Math.round(parseNum(val('f-svis')) || 1)); }
+      if (val('f-kind') === 'kunde' && parseNum(val('f-sdiesel')) > 0) obj.diesel = Math.round(parseNum(val('f-sdiesel')) * 1000) / 1000;
       var prevA = draft.id ? auftrag(draft.id) : null; if (prevA && prevA.aufmass) obj.aufmass = prevA.aufmass;
       if (obj.kind === 'kunde' && draft.hours && draft.hours.length) obj.hours = draft.hours;
       if (prevA && Number(prevA.timer) > 0) obj.timer = prevA.timer;
@@ -3488,7 +3494,8 @@ textarea { width: 100%; padding: 10px 12px; background: var(--surface); border: 
       obj.forId = obj.kind === 'lieferant' ? val('f-for') : '';
       // Felder, die das Formular nicht kennt (z. B. Beispiel-Kennung), bleiben erhalten; Formularfelder gelten wie eingegeben.
       if (prevA && prevA.kmNote && (obj.siteKm !== prevA.siteKm || obj.visits !== prevA.visits)) prevA = Object.assign({}, prevA, { kmNote: DB ? null : undefined });
-      if (prevA) { var keep = Object.assign({}, prevA); ['id', '_t', 'siteKm', 'visits', 'hours', 'photos', 'delays', 'endPlan', 'vob', 'forId'].forEach(function (k) { delete keep[k]; }); obj = Object.assign(keep, obj); }
+      if (prevA && prevA.dieselNote && obj.diesel !== prevA.diesel) prevA = Object.assign({}, prevA, { dieselNote: DB ? null : undefined });
+      if (prevA) { var keep = Object.assign({}, prevA); ['id', '_t', 'siteKm', 'visits', 'diesel', 'hours', 'photos', 'delays', 'endPlan', 'vob', 'forId'].forEach(function (k) { delete keep[k]; }); obj = Object.assign(keep, obj); }
     }
     var btn = $('#form [data-act="save"]'); if (btn) btn.disabled = true;
     var prevK = draft.coll === 'kunden' && draft.id ? Object.assign({}, state.data.kunden.find(function (x) { return x.id === draft.id; }) || {}) : null;

@@ -30,5 +30,16 @@ const fs = require('fs'), os = require('os');
   const sp = await page.textContent('#nkSprit');
   assert(/51,07 l ≈ 117,46/.test(sp) && /8 l\/100 km/.test(sp), 'Diesel bei der Baustelle: ' + sp);
   assert(/Geschätzt: Schätzung Test/.test(await page.textContent('#kmNote')), 'Formular zeigt „Geschätzt“');
+  // zweite Datei: Dieselpreis je Baustelle nachtragen (Fahrten bleiben)
+  fs.writeFileSync(tmp + '/d.json', JSON.stringify({ app: 'belegbuch', v: 1, data: { auftraege: [{ id: 'a1', nurKm: true, siteKm: 1, visits: 1, diesel: 2.16, dieselNote: 'ADAC Juli/August' }] }, files: {} }));
+  await page.click('[data-act="cancel"]').catch(() => {});
+  await page.goto(APP + '#rechnungen'); await page.waitForSelector('label[for="reImport"]');
+  await page.setInputFiles('#reImport', tmp + '/d.json'); await page.waitForFunction(() => /Dieselpreis bei 1 Baustelle/.test(document.querySelector('#reImportMsg').textContent));
+  const b1 = await page.evaluate(() => JSON.parse(localStorage.getItem('belegbuch:auftraege')).find(a => a.id === 'a1'));
+  assert(b1.diesel === 2.16 && b1.siteKm === 45.6 && b1.visits === 7, 'Dieselpreis nachgetragen, Fahrten unverändert');
+  await page.goto(APP); await page.waitForSelector('#backupInfo', { state: 'attached' });
+  await page.click('.mtile[data-tab="auftraege"]'); await page.click('#auftraegeList article:has-text("Kaatz") .vendor'); await page.waitForSelector('#nkSprit');
+  const sp2 = await page.textContent('#nkSprit');
+  assert(/51,07 l ≈ 110,31/.test(sp2) && /2,16\s€ je l, Preis der Baustelle/.test(sp2) && await page.inputValue('#f-sdiesel') === '2,16', 'Diesel zum Preis der Baustelle: ' + sp2);
   console.log('Fehler:', errs.join('|') || 'keine'); await b.close();
 })();

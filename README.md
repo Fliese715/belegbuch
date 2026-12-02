@@ -124,6 +124,8 @@ App öffnen: https://fliese715.github.io/belegbuch/
   Betrag auch, wenn er im PDF-Text vor „Gesamtbetrag“ steht; die eigene Adresse wird auch als „Kirchstr.“ erkannt.
 - **Beleg-PDF ansehen:** PDFs von Belegen und Ordnern zeichnet die App selbst (pdf.js, Seiten als Bilder), weil
   Android-Browser PDFs im Rahmen nicht zeigen; pdf.js liegt im Offline-Speicher der installierten App.
+- **Frühere Rechnungen:** „Rechnungs-Datei von Claude laden“ unter Rechnungen übernimmt Rechnungen (+ Baustellen, Kunden, Original-PDF `origPdf`);
+  „PDF ansehen“ zeigt dann das Original. Nummernkreis im eigenen Format „NN. JJJJ“ wird fortgeführt. § 19-Hinweis nicht bei § 13b.
 - **Notizen:** Kachel „Notizen“ (Sammlung `notizen`: text, date, auftragId, refColl/refId); Zuordnung zu Baustelle, Angebot oder
   Rechnung; dort Kasten „Notizen“ mit Schnell-Eingabe und „In Schlusstext (PDF) übernehmen“; Suche.
 - **Angebot in der Liste löschen:** Knopf „Löschen“ auf jeder Karte (zweimal tippen); nur dafür angelegte Baustelle („Anfrage“, sonst leer)

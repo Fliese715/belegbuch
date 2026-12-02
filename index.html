@@ -605,6 +605,12 @@ textarea { width: 100%; padding: 10px 12px; background: var(--surface); border: 
     </section>
     <section id="v-rechnungen" hidden>
       <div class="seg" role="group" aria-label="Rechnungen oder Angebote" style="margin-bottom:12px"><button type="button" data-act="tab" data-tab="rechnungen" aria-pressed="true"><b>Rechnungen</b></button><button type="button" data-act="tab" data-tab="angebote" aria-pressed="false"><b>Angebote</b></button></div>
+      <div class="importbar">
+        <label class="btn" for="reImport">Rechnungs-Datei von Claude laden</label>
+        <input type="file" id="reImport" accept=".json,application/json" hidden>
+        <span class="hint">Für Dateien „ffh-rechnungen-….json“ aus dem Chat: frühere Rechnungen mit Original-PDF.</span>
+        <p class="hint" id="reImportMsg" role="status" hidden></p>
+      </div>
       <div class="listbar">
         <span class="sum" id="rechnungenSum"></span>
       </div>
@@ -1297,6 +1303,7 @@ textarea { width: 100%; padding: 10px 12px; background: var(--surface); border: 
   }
   /** PDF einer Rechnung: Entwurf (aus dem offenen Formular) als Vorschau, gestellte zum Senden. */
   function reView(A, id) {
+    if (A.origPdf) { openFile(A.origPdf, 'pdf', RE_LABEL[reType(A)] + ' ' + (A.nr || '') + ' · ' + (A.name || '') + ' (Original)'); return; }
     var issued = A.status === 'Gestellt' || A.status === 'Bezahlt' || reType(A) === 'storno';
     viewPdf(pdfAng(A, setting('firma'), true, A.annex && A.amSnap ? A.amSnap : null), RE_LABEL[reType(A)] + '-' + safeName(A.nr || 'Entwurf') + '.pdf',
       RE_LABEL[reType(A)] + ' ' + (A.nr || '(Entwurf)') + ' · ' + (A.name || ''), issued && id ? { reId: id } : null);
@@ -1545,6 +1552,36 @@ textarea { width: 100%; padding: 10px 12px; background: var(--surface); border: 
       if (neu.length) { state.fb.month = 'all'; state.fb.q = ''; if ($('#fb-q')) $('#fb-q').value = ''; renderBelege(); }
       toast(neu.length ? (neu.length === 1 ? 'Beleg geladen' : neu.length + ' Belege geladen') : 'Beleg war schon da');
     } catch (e) { msg.textContent = e && e.code === 'bad' ? 'Das ist keine Beleg-Datei von FFH Bau und Büro.' : unpackErr(e); }
+  }
+  /** Rechnungs-Datei aus dem Chat: übernimmt neue Rechnungen samt Baustellen, Kunden und Original-PDFs (nichts wird überschrieben). */
+  async function reImport(f) {
+    var msg = $('#reImportMsg'); if (!f) return; msg.hidden = false;
+    try {
+      var file = await unpack(await f.text()), D = file.data || {}, files = file.files || {}, n = { rechnungen: 0, auftraege: 0, kunden: 0 }, skip = 0;
+      var used = {}; (D.rechnungen || []).forEach(function (r) { if (r.origPdf) used[r.origPdf] = 1; });
+      var fx = {}; Object.keys(files).forEach(function (k) { if (used[k]) fx[k] = files[k]; });
+      if (mode === 'local' && Object.keys(fx).length) await importFiles(fx);
+      var cols = ['kunden', 'auftraege', 'rechnungen'];
+      for (var ci = 0; ci < cols.length; ci++) {
+        var c = cols[ci], rows = D[c] || [];
+        for (var i = 0; i < rows.length; i++) {
+          var d = rows[i]; if (!d || !d.id) continue;
+          if (state.data[c].some(function (x) { return x.id === d.id; })) { if (c === 'rechnungen') skip++; continue; }
+          if (c === 'kunden' && kundeByName(d.name)) continue;
+          var o = Object.assign({}, d, { _t: Date.now() }); delete o.id;
+          if (c === 'rechnungen' && mode !== 'local' && o.origPdf) {
+            var fl = files[o.origPdf]; delete o.origPdf;
+            if (fl && fl.b64 && ASSETS) { try { o.origPdf = await storeFile(new Blob([unb64(fl.b64)], { type: 'application/pdf' }), fl.name || ''); } catch (e2) { /* ohne Original */ } }
+          }
+          await persist(c, d.id, o); n[c]++;
+        }
+      }
+      if (!DB) { saveLocal(); render(); }
+      msg.textContent = (n.rechnungen ? plural(n.rechnungen, 'Rechnung', 'Rechnungen') + ' übernommen' : 'Keine neue Rechnung') +
+        (n.auftraege ? ', ' + plural(n.auftraege, 'Baustelle', 'Baustellen') + ' angelegt' : '') + (n.kunden ? ', ' + plural(n.kunden, 'Kunde', 'Kunden') + ' angelegt' : '') +
+        (skip ? '. ' + plural(skip, 'Rechnung war', 'Rechnungen waren') + ' schon da' : '') + '.' + (n.rechnungen ? ' Nächste Rechnungsnummer: ' + nextReNr() + '.' : '');
+      toast(n.rechnungen ? plural(n.rechnungen, 'Rechnung', 'Rechnungen') + ' übernommen' : 'Nichts Neues');
+    } catch (e) { msg.textContent = e && e.code === 'bad' ? 'Das ist keine Datei von FFH Bau und Büro.' : unpackErr(e); }
   }
   async function syncLoad(f) {
     if (!f) return;
@@ -4387,7 +4424,7 @@ var XS = [20, 29, 120, 138, 154, 172, 190], top = y - 4;
       tot('Noch zu zahlen', de(payable(A)) + ' €', true);
     }
     y += 4; d.setFont('helvetica', 'normal'); d.setFontSize(10);
-    if (Number(A.vat) === 0 && f.kleinunt) { need(6); d.text('Kein Ausweis der Umsatzsteuer gemäß § 19 UStG (Kleinunternehmerregelung).', 20, y); y += 7; }
+    if (Number(A.vat) === 0 && f.kleinunt && !A.rc) { need(6); d.text('Kein Ausweis der Umsatzsteuer gemäß § 19 UStG (Kleinunternehmerregelung).', 20, y); y += 7; }
     if (!priv && A.rc) { need(6); d.text('Steuerschuldnerschaft des Leistungsempfängers (§ 13b UStG).', 20, y); y += 7; }
     if (priv && vv && c.lohnNet > 0) {
       need(12); d.setFontSize(9); d.setTextColor(80);
@@ -4597,9 +4634,14 @@ var XS = [20, 29, 120, 138, 154, 172, 190], top = y - 4;
 
   /** Nächste Rechnungsnummer R-JJJJ-NNN (höchste Nummer des Jahres + 1). Wird erst bei
    * „Rechnung stellen“ vergeben, damit Entwürfe keine Nummern verbrauchen. */
+  /** Nächste Rechnungsnummer. Eigenes Format „17. 2026“ (auch „05-2. 2026“) wird fortgeführt, sonst R-JJJJ-NNN. */
   function nextReNr() {
-    var y = today().slice(0, 4), max = 0;
-    state.data.rechnungen.forEach(function (x) { var m = /^R-(\d{4})-(\d+)$/.exec(x.nr || ''); if (m && m[1] === y) max = Math.max(max, Number(m[2])); });
+    var y = today().slice(0, 4), max = 0, own = 0;
+    state.data.rechnungen.forEach(function (x) {
+      var m = /^R-(\d{4})-(\d+)$/.exec(x.nr || ''); if (m && m[1] === y) max = Math.max(max, Number(m[2]));
+      var o = /^(\d+)(?:[-.]\d+)?\.\s?(\d{4})$/.exec(String(x.nr || '').trim()); if (o && o[2] === y) own = Math.max(own, Number(o[1]));
+    });
+    if (own && !max) return String(own + 1).padStart(2, '0') + '. ' + y;
     return 'R-' + y + '-' + String(max + 1).padStart(3, '0');
   }
   // Übernimmt die Mengen aus dem Aufmaß der Baustelle in die Positionen und merkt sich das Aufmaß für die Anlage.
@@ -4748,7 +4790,7 @@ var XS = [20, 29, 120, 138, 154, 172, 190], top = y - 4;
     else if (A.status === 'Bezahlt') actions = '<button type="button" class="btn" data-act="cancel">Schließen</button><button type="button" class="btn" data-act="re-view">PDF ansehen</button><button type="button" class="btn danger stornobtn" data-act="re-storno">Rechnung stornieren</button>';
     else actions = '<button type="button" class="btn" data-act="cancel">Schließen</button>';
     if (reType(A) === 'storno') actions = '<button type="button" class="btn" data-act="cancel">Schließen</button><button type="button" class="btn" data-act="re-view">PDF ansehen & senden</button>';
-    var info = reType(A) === 'storno' ? '<p class="hint" style="margin-bottom:10px">Stornorechnung zur Rechnung ' + esc(A.stornoOfNr || '') + ' vom ' + fdate(A.stornoOfDate) + '. Sie hebt die ursprüngliche Rechnung vollständig auf.</p>' :
+    var info = A.origPdf ? '<p class="hint" style="margin-bottom:10px">Frühere Rechnung, aus dem Original übernommen. „PDF ansehen“ zeigt das Original-PDF.</p>' : reType(A) === 'storno' ? '<p class="hint" style="margin-bottom:10px">Stornorechnung zur Rechnung ' + esc(A.stornoOfNr || '') + ' vom ' + fdate(A.stornoOfDate) + '. Sie hebt die ursprüngliche Rechnung vollständig auf.</p>' :
       A.status === 'Storniert' ? '<p class="hint" style="margin-bottom:10px">Storniert am ' + fdate(A.stornoAt) + (A.stornoNr ? ' durch Stornorechnung ' + esc(A.stornoNr) + ' <button type="button" class="btn small" data-act="re-open" data-id="' + esc(A.stornoBy) + '">Stornorechnung öffnen</button>' : '') + '</p>' : '';
     $('#angBody').innerHTML = '<h2 id="sheetTitle">' + (A.nr ? T + ' ' + esc(A.nr) : 'Neue ' + T) + ' <span class="badge ' + badge + '">' + esc(A.status) + '</span>' + (overdue ? ' <span class="badge bad">überfällig</span>' : '') + '</h2>' + info +
       (reType(A) === 'schluss' && (A.deduct || []).length ? '<p class="hint" style="margin-bottom:10px">Schlussrechnung: Trage die gesamte Leistung ein. Die ' + plural(A.deduct.length, 'gestellte Abschlagsrechnung wird', 'gestellten Abschlagsrechnungen werden') + ' unten abgezogen.</p>' : '') +
@@ -5123,6 +5165,7 @@ var XS = [20, 29, 120, 138, 154, 172, 190], top = y - 4;
   });
   document.addEventListener('change', function (e) { if (e.target && e.target.id === 'backupFile') { var bf = e.target.files && e.target.files[0]; restorePick(bf).then(function () { e.target.value = ''; }); } });
   document.addEventListener('input', function (e) { if (e.target && e.target.id === 'n-q') renderNotizen(); });
+  document.addEventListener('change', function (e) { if (e.target && e.target.id === 'reImport') { var rf = e.target.files && e.target.files[0]; reImport(rf).then(function () { e.target.value = ''; }); } });
   document.addEventListener('change', function (e) { if (e.target && e.target.id === 'belegImport') { var bf = e.target.files && e.target.files[0]; belegImport(bf).then(function () { e.target.value = ''; }); } });
   document.addEventListener('change', function (e) { if (e.target && e.target.id === 'syncFile') { var f = e.target.files && e.target.files[0]; syncLoad(f).then(function () { e.target.value = ''; }); } });
   document.addEventListener('change', async function (e) {

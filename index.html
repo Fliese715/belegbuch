@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#1747a6"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><style>:root{color-scheme:light;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}body{margin:0;font:14px system-ui,sans-serif}img{max-width:100%}[hidden]{display:none!important}</style></head><body><script>window.APP_BUILD = "02.12.2026 22:45";</script><!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#1747a6"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><style>:root{color-scheme:light;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}body{margin:0;font:14px system-ui,sans-serif}img{max-width:100%}[hidden]{display:none!important}</style></head><body><script>window.APP_BUILD = "02.12.2026 23:00";</script><!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <title>FFH Bau und Büro</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
@@ -180,6 +180,11 @@ canvas.sig { display: block; width: 100%; max-width: 420px; height: 130px; backg
 .mailrow { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 4px 0; }
 .mailrow .lbl { width: 56px; color: var(--muted); }
 .mailrow .val { flex: 1 1 160px; min-width: 0; overflow-wrap: anywhere; }
+.ust { width: 100%; border-collapse: collapse; }
+.ust td { padding: 6px 4px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.ust td.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ust tr.sum td { border-bottom: 0; border-top: 2px solid var(--ink); }
+.ustl { margin: 4px 0 8px; padding-left: 18px; font-size: 13px; }
 .badge.good { background: var(--good-soft); color: var(--good); border-color: transparent; }
 .badge.warn { background: var(--warn-soft); color: var(--warn); border-color: transparent; }
 .badge.bad { background: var(--bad-soft); color: var(--bad); border-color: transparent; }
@@ -518,6 +523,8 @@ textarea { width: 100%; padding: 10px 12px; background: var(--surface); border: 
       <h2 class="section-h">Jahresübersicht</h2>
       <div style="display:flex;gap:8px;align-items:end;flex-wrap:wrap;margin-bottom:8px"><div class="field" style="margin:0"><label for="jahrSel">Jahr</label><select id="jahrSel"></select></div><button type="button" class="btn small" data-act="jahr-pdf">Als PDF speichern</button></div>
       <div id="jahrBox"></div>
+      <h2 class="section-h">Umsatzsteuer-Jahreserklärung (Spickzettel)</h2>
+      <div id="ustBox"></div>
       <h2 class="section-h">Urlaub, Krankheit, Ausfall</h2>
       <div id="absBox"></div>
       <div class="syncbox" style="margin-top:8px">
@@ -2400,13 +2407,57 @@ textarea { width: 100%; padding: 10px 12px; background: var(--surface); border: 
     var cur = d.umsatz, cls = cur > 100000 ? 'bad' : cur > 25000 ? 'warn' : 'good';
     return '<p class="hint" style="margin:8px 0 0"><span class="badge ' + cls + '">' + (cur > 100000 ? 'über 100.000 €' : cur > 25000 ? 'über 25.000 €' : 'unter 25.000 €') + '</span> Kleinunternehmer: Im laufenden Jahr darf der Umsatz 100.000 € nicht übersteigen, sonst gilt ab dem Umsatz, der die Grenze überschreitet, die Regelbesteuerung. Liegt er über 25.000 €, endet die Kleinunternehmerregelung im Folgejahr. Bitte mit dem Steuerberater klären.</p>';
   }
+  /* ---------- Umsatzsteuer-Jahreserklärung: Spickzettel ----------
+   * Soll (Rechnungsdatum, gesetzlicher Normalfall) oder Ist (Zahlungseingang) – Einstellung settings/ust.ist.
+   * Gestellte, bezahlte und Storno-Rechnungen; Schlussrechnungen ohne die schon gemeldeten Abschläge;
+   * Vorsteuer aus Belegen des Jahres (Brutto mit MwSt-Satz). Übernommene Rechnungen zählen mit. */
+  function ustData(y) {
+    var ist = !!setting('ust').ist, f = setting('firma'), out = { y: y, ist: ist, s19: 0, s7: 0, rc: 0, frei: 0, v19: 0, v7: 0, vor: 0, re: [], be: [] };
+    state.data.rechnungen.forEach(function (r) {
+      var t = reType(r); if (!(r.status === 'Gestellt' || r.status === 'Bezahlt' || r.status === 'Storniert' || t === 'storno')) return;
+      var d = ist ? (r.status === 'Bezahlt' || t === 'storno' ? (r.paidAt || (t === 'storno' ? r.date : '')) : '') : (r.issuedAt || r.date);
+      if (!d || d.slice(0, 4) !== y) return;
+      var c = calcAng(r), net = c.net2;
+      if (t === 'schluss') net = r2(net - sum(r.deduct || [], function (x) { return x.net; }));
+      var v = Number(r.vat) || 0, k = r.rc ? 'rc' : v === 19 ? 's19' : v === 7 ? 's7' : 'frei';
+      out[k] = r2(out[k] + net); if (k === 's19') out.v19 = r2(out.v19 + net * 0.19); if (k === 's7') out.v7 = r2(out.v7 + net * 0.07);
+      out.re.push({ nr: r.nr, name: r.name, d: d, net: net, k: k, id: r.id });
+    });
+    state.data.belege.forEach(function (b) {
+      if (!b.date || b.date.slice(0, 4) !== y) return; var v = Number(b.vat) || 0, g = Number(b.gross) || 0; if (!v || !g) return;
+      var vs = r2(g - g / (1 + v / 100)); out.vor = r2(out.vor + vs); out.be.push({ d: b.date, v: b.vendor, g: g, vat: v, vs: vs, id: b.id });
+    });
+    out.v19 = r2(out.v19); out.v7 = r2(out.v7); out.ust = r2(out.v19 + out.v7); out.saldo = r2(out.ust - out.vor); out.klein = !!f.kleinunt;
+    return out;
+  }
+  function renderUst(y) {
+    var box = $('#ustBox'); if (!box) return; var u = ustData(y);
+    var row = function (lbl, val, hint) { return '<tr><td>' + lbl + (hint ? '<div class="hint" style="margin:0">' + hint + '</div>' : '') + '</td><td class="num">' + money(val) + '</td></tr>'; };
+    var K = { s19: '19 %', s7: '7 %', rc: '§ 13b', frei: 'ohne USt' };
+    box.innerHTML = '<div class="syncbox">' +
+      '<div class="field" style="margin:0 0 8px"><label for="ust-ist">Versteuerung</label><select id="ust-ist"><option value="">nach Rechnungsdatum (Soll – Normalfall)</option><option value="1"' + (u.ist ? ' selected' : '') + '>nach Zahlungseingang (Ist – nur wenn vom Finanzamt genehmigt)</option></select></div>' +
+      '<div style="overflow-x:auto"><table class="ust"><tbody>' +
+      row('Umsätze zum Steuersatz 19 % (netto)', u.s19, 'Umsatzsteuer darauf: ' + money(u.v19)) +
+      (u.s7 ? row('Umsätze zum Steuersatz 7 % (netto)', u.s7, 'Umsatzsteuer darauf: ' + money(u.v7)) : '') +
+      row('Umsätze, für die der Leistungsempfänger die Steuer schuldet (§ 13b, netto)', u.rc, 'z. B. Bauleistungen an Siccum – keine Umsatzsteuer von dir, aber in der Erklärung anzugeben') +
+      (u.frei ? row('Umsätze ohne Umsatzsteuer (sonstige)', u.frei, '') : '') +
+      row('Umsatzsteuer gesamt', u.ust, '') +
+      row('Vorsteuer aus deinen Belegen', u.vor, u.be.length + ' Belege mit Mehrwertsteuer') +
+      '<tr class="sum"><td><b>' + (u.saldo >= 0 ? 'Zahllast (an das Finanzamt)' : 'Erstattung (vom Finanzamt)') + '</b></td><td class="num"><b>' + money(Math.abs(u.saldo)) + '</b></td></tr>' +
+      '</tbody></table></div>' +
+      '<details style="margin-top:8px"><summary>Welche Rechnungen und Belege zählen (' + (u.re.length + u.be.length) + ')</summary>' +
+      '<p class="hint"><b>Rechnungen</b> (' + (u.ist ? 'nach Zahlungseingang' : 'nach Rechnungsdatum') + ')</p><ul class="ustl">' + u.re.sort(function (a, b) { return a.d.localeCompare(b.d); }).map(function (r) { return '<li>' + fdate(r.d) + ' · ' + esc(r.nr || '') + ' · ' + esc(r.name || '') + ' · ' + K[r.k] + ' · ' + money(r.net) + ' netto</li>'; }).join('') + '</ul>' +
+      '<p class="hint"><b>Belege</b></p><ul class="ustl">' + u.be.sort(function (a, b) { return a.d.localeCompare(b.d); }).map(function (b) { return '<li>' + fdate(b.d) + ' · ' + esc(b.v || '') + ' · ' + money(b.g) + ' brutto · ' + b.vat + ' % · Vorsteuer ' + money(b.vs) + '</li>'; }).join('') + '</ul></details>' +
+      '<p class="hint" style="margin:8px 0 0">Zum Abtippen in ELSTER („Umsatzsteuererklärung ' + u.y + '“). Abgabe ohne Steuerberater bis 31. Juli des Folgejahres. Bitte beim ersten Mal mit dem Steuerberater abgleichen – die App ersetzt keine Steuerberatung.' +
+      (u.klein ? ' <b>Hinweis:</b> In den Einstellungen ist „Kleinunternehmer“ angehakt – dann gelten andere Regeln.' : '') + (u.ist ? ' Bei Ist-Versteuerung zählen nur bezahlte Rechnungen mit Zahldatum.' : '') + '</p></div>';
+  }
   function renderJahr() {
     var sel = $('#jahrSel'), box = $('#jahrBox'); if (!sel || !box) return;
     var ys = {}; ys[today().slice(0, 4)] = 1;
     ['belege', 'rechnungen', 'auftraege'].forEach(function (c) { state.data[c].forEach(function (x) { if (/^\d{4}/.test(x.date || '')) ys[x.date.slice(0, 4)] = 1; }); });
     var list = Object.keys(ys).sort().reverse(), cur = state.jahr && ys[state.jahr] ? state.jahr : list[0];
     sel.innerHTML = list.map(function (y) { return '<option' + (y === cur ? ' selected' : '') + '>' + y + '</option>'; }).join('');
-    var d = jahrData(cur);
+    var d = jahrData(cur); renderUst(cur);
     box.innerHTML = '<table class="nk"><tbody>' + jahrRows(d).map(function (r) { var sub = /^  /.test(r[0]); return '<tr><td' + (sub ? ' style="padding-left:14px;color:var(--muted)"' : '') + '>' + esc(r[0].trim()) + '</td><td class="num">' + r[1] + '</td></tr>'; }).join('') + '</tbody></table>' + kleinHinweis(d);
   }
   function pdfJahr(y, f) {
@@ -5574,6 +5625,7 @@ var XS = [20, 29, 120, 138, 154, 172, 190], top = y - 4;
     }
     if (t.id === 'ab-result') { $('#ab-mWrap').hidden = t.value === 'ok'; return; }
     if (t.id === 'jahrSel') { state.jahr = t.value; renderJahr(); renderAbsenz(); return; }
+    if (t.id === 'ust-ist') { var uo = Object.assign({}, setting('ust'), { ist: t.value === '1' }); delete uo.id; persist('settings', 'ust', uo).then(function () { renderUst(($('#jahrSel') || {}).value || today().slice(0, 4)); }); return; }
     if (t.id === 'f-place' || t.id === 'f-vendor' || t.id === 'f-vaddr') { fillTrip(true); return; }
     if (t.id === 'f-back') { var kk = parseNum(val('f-km')); if (kk > 0) { $('#f-km').value = String(t.checked ? kk * 2 : kk / 2).replace('.', ','); } renderTrip(); return; }
     if (t.id === 'fb-month') { state.fb.month = t.value; renderBelege(); }

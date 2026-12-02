@@ -124,6 +124,8 @@ App öffnen: https://fliese715.github.io/belegbuch/
   Betrag auch, wenn er im PDF-Text vor „Gesamtbetrag“ steht; die eigene Adresse wird auch als „Kirchstr.“ erkannt.
 - **Beleg-PDF ansehen:** PDFs von Belegen und Ordnern zeichnet die App selbst (pdf.js, Seiten als Bilder), weil
   Android-Browser PDFs im Rahmen nicht zeigen; pdf.js liegt im Offline-Speicher der installierten App.
+- **Umsatzsteuer-Jahreserklärung (Spickzettel):** in „Zahlen & Auswertung“ je Jahr: 19 %/7 %, § 13b, Vorsteuer aus Belegen, Zahllast;
+  Soll/Ist umschaltbar (settings/ust.ist); Schlussrechnungen ohne gemeldete Abschläge; Liste der Rechnungen/Belege.
 - **E-Rechnung (XRechnung 3.0, CII):** beim Senden gestellter Rechnungen an Firmen als XML neben dem PDF (abwählbar); § 13b = Kategorie AE,
   Abschlag 326, Storno 381; nennt fehlende Pflichtangaben (u. a. USt-IdNr./HR-Nr. des Kunden bei § 13b, Feld in „Kunden“).
 - **Automatischer Abgleich über GitHub:** Datensicherung → GitHub-Schlüssel (Recht „repo“); App legt privates Repo `ffh-daten` an.

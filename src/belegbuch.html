@@ -172,6 +172,7 @@ canvas.sig { display: block; width: 100%; max-width: 420px; height: 130px; backg
 .badge.info { background: var(--accent-soft, var(--surface-2)); color: var(--accent); border-color: var(--accent); }
 .row.geladen { border-left: 4px solid var(--accent); }
 .geladen-note { border: 1px solid var(--accent); border-radius: 10px; padding: 8px 12px; margin: 0 0 12px; color: var(--accent); font-weight: 600; }
+.todo button.vip { border: 2px solid var(--bad, #c0392b); }
 .badge.good { background: var(--good-soft); color: var(--good); border-color: transparent; }
 .badge.warn { background: var(--warn-soft); color: var(--warn); border-color: transparent; }
 .badge.bad { background: var(--bad-soft); color: var(--bad); border-color: transparent; }
@@ -1708,7 +1709,8 @@ textarea { width: 100%; padding: 10px 12px; background: var(--surface); border: 
     var todo = '', bd = backupDue(), rt = runningTimer();
     if (rt) todo += '<button type="button" data-act="timer" data-id="' + esc(rt.id) + '"><span>Zeit läuft: ' + esc(rt.title) + ' seit ' + clock(Number(rt.timer)) + '</span><span class="badge warn">■ Stoppen</span></button>';
     var fbs = fb48();
-    if (fbs.fileId && fbs.until && fbs.until <= addDays(today(), 60)) todo += '<button type="button" data-act="settings"><span>Freistellungsbescheinigung ' + (fbs.until < today() ? 'abgelaufen am ' : 'läuft ab am ') + fdate(fbs.until) + ' – neue beim Finanzamt beantragen</span><span class="badge ' + (fbs.until < today() ? 'bad' : 'warn') + '">§ 48b</span></button>';
+    // Äußerst wichtig: ab 90 Tagen vor Ablauf ganz oben, rot (ohne gültige Bescheinigung müssen Auftraggeber 15 % einbehalten)
+    if (fbs.fileId && fbs.until && fbs.until <= addDays(today(), 90)) todo = '<button type="button" class="vip" data-act="settings"><span><b>⚠ ÄUSSERST WICHTIG:</b> Freistellungsbescheinigung § 48b ' + (fbs.until < today() ? '<b>abgelaufen</b> am ' : 'läuft ab am ') + fdate(fbs.until) + ' – jetzt neue beim Finanzamt beantragen (ELSTER „Sonstige Nachricht“, E-Mail oder Brief)</span><span class="badge bad">Äußerst wichtig</span></button>' + todo;
     var gel = state.data.belege.filter(function (b) { return b.geladen; }).length;
     if (gel) todo += '<button type="button" data-act="tab" data-tab="belege"><span>' + (gel === 1 ? '1 geladener Beleg' : gel + ' geladene Belege') + ' noch nicht geprüft</span><span class="badge info">Prüfen</span></button>';
     if (bd) todo += '<button type="button" data-act="goto-backup"><span>' + esc(bd) + '</span><span class="badge warn">Sichern</span></button>';

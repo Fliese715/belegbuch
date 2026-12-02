@@ -44,6 +44,6 @@ const fs = require('fs'), os = require('os');
   assert(await page.isHidden('#viewerFb'), 'danach hat der Kunde sie: beim nächsten Mal nicht mehr');
   await page.evaluate((Y) => { const s = JSON.parse(localStorage.getItem('belegbuch:settings')); s.find(x => x.id === 'freistellung').until = Y + '-' + String(new Date().getMonth() + 1).padStart(2, '0') + '-28'; localStorage.setItem('belegbuch:settings', JSON.stringify(s)); }, Y);
   await page.goto(APP + '#erledigen'); await page.reload(); await page.waitForTimeout(300);
-  assert(/Freistellungsbescheinigung (läuft ab|abgelaufen)/.test(await page.textContent('#todo')), 'kurz vor Ablauf: Hinweis in „Termine & Erledigen“');
+  assert(/ÄUSSERST WICHTIG:.*Freistellungsbescheinigung § 48b (läuft ab|abgelaufen)/.test(await page.textContent('#todo')), 'kurz vor Ablauf: Hinweis in „Termine & Erledigen“');
   console.log('Fehler:', errs.join('|') || 'keine'); await b.close();
 })();

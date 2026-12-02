@@ -549,6 +549,8 @@ textarea { width: 100%; padding: 10px 12px; background: var(--surface); border: 
         <button type="button" class="btn small" id="restoreUndo" data-act="restore-undo" hidden>Wiederherstellung rückgängig machen</button>
         <p class="hint" id="backupMsg" style="margin:0"></p>
       </div>
+      <h2 class="section-h">App-Version</h2>
+      <div class="field" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span class="hint" id="appVer" style="flex:1 1 200px"></span><button type="button" class="btn small" data-act="app-update" id="appUpd">Nach neuer Version suchen</button></div>
       <h2 class="section-h">Abgleich zwischen Geräten</h2>
       <div class="syncbox">
         <p class="hint" id="syncInfo" style="margin:0"></p>
@@ -845,8 +847,21 @@ textarea { width: 100%; padding: 10px 12px; background: var(--surface); border: 
   /* ---------- 3 Abgleich zwischen Geräten über eine Abgleich-Datei ---------- */
   var SYNC_NAME = 'belegbuch-abgleich.json', syncHandle = null;
   function syncText() { return JSON.stringify({ app: 'belegbuch', v: 1, exported: new Date().toISOString(), data: state.data }); }
+  /** „Nach neuer Version suchen“: Service Worker fragen; gibt es eine neue Fassung, lädt die App neu. */
+  async function appUpdate(btn) {
+    btn.disabled = true; btn.textContent = 'Suche …';
+    try {
+      var reg = await navigator.serviceWorker.getRegistration(); if (reg) await reg.update();
+      var r = await fetch('index.html', { cache: 'no-store' }), t = await r.text(), m = /window\.APP_BUILD = "([^"]+)"/.exec(t);
+      if (m && m[1] !== window.APP_BUILD) { btn.textContent = 'Neue Version ' + m[1] + ' – wird geladen …'; setTimeout(function () { location.reload(); }, 800); return; }
+      btn.textContent = 'Schon aktuell'; toast('Die App ist auf dem neuesten Stand');
+    } catch (e) { btn.textContent = 'Ohne Internet nicht möglich'; }
+    setTimeout(function () { btn.disabled = false; btn.textContent = 'Nach neuer Version suchen'; }, 3000);
+  }
   function syncNote(t) { try { localStorage.setItem('belegbuch:lastsync', t); } catch (e) { } renderSync(); }
   function renderSync() {
+    var av = $('#appVer'); if (av) av.textContent = window.APP_BUILD ? 'Installierte App, Stand ' + window.APP_BUILD + ' Uhr.' : 'Version in Claude (immer aktuell).';
+    var au2 = $('#appUpd'); if (au2) au2.hidden = !window.APP_BUILD || !('serviceWorker' in navigator);
     var el = $('#syncInfo'); if (!el) return;
     var last = ''; try { last = localStorage.getItem('belegbuch:lastsync') || ''; } catch (e) { }
     el.textContent = (mode === 'db' ? 'Diese Ansicht speichert in deinem Claude-Konto.' : 'Diese Ansicht speichert nur auf diesem Gerät.') + ' Letzter Abgleich hier: ' + (last || 'noch nie') + '.';
@@ -5109,6 +5124,7 @@ var XS = [20, 29, 120, 138, 154, 172, 190], top = y - 4;
       var act = a.dataset.act;
       if (act === 'note-add') { noteAdd(); return; }
       if (act === 'mail-copy') { mailCopy(a.dataset.k); return; }
+      if (act === 'app-update') { appUpdate(a); return; }
       if (act === 'fb48-view') { var fb = fb48(); if (fb.fileId) openFile(fb.fileId, /pdf/.test(fb.type) ? 'pdf' : 'img', 'Freistellungsbescheinigung'); return; }
       if (act === 'note-pdf') { notePdf(a.dataset.id); return; }
       if (act === 'calc-open') { calcOpen(); return; }

@@ -26,11 +26,33 @@ HEAD = ('<!doctype html><html lang="de"><head><meta charset="utf-8">'
         '<link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">'
         + RESET + "</head><body>")
 TAIL = """<script>
-if ('serviceWorker' in navigator) { window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () { }); }); }
+/* Service Worker: bei jedem Start und beim Zurückkehren in die App nach einer neuen Fassung sehen;
+   übernimmt eine neue Fassung die Kontrolle, lädt die App neu (bei offenem Formular erst auf Tipp). */
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', function () {
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(function (reg) {
+      var check = function () { try { reg.update(); } catch (e) { } };
+      document.addEventListener('visibilitychange', function () { if (!document.hidden) check(); });
+      setInterval(check, 30 * 60 * 1000);
+    }).catch(function () { });
+    var had = !!navigator.serviceWorker.controller, done = false;
+    navigator.serviceWorker.addEventListener('controllerchange', function () {
+      if (!had) { had = true; return; } if (done) return; done = true;
+      var sh = document.getElementById('sheet');
+      if (!sh || sh.hidden) { location.reload(); return; }
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'btn primary';
+      b.textContent = 'Neue Version da – tippen zum Laden (vorher speichern)';
+      b.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:60';
+      b.onclick = function () { location.reload(); }; document.body.appendChild(b);
+    });
+  });
+}
 try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) { }
 </script></body></html>"""
 
-index = HEAD + src + TAIL
+import datetime
+build = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=1))).strftime("%d.%m.%Y %H:%M")
+index = HEAD + '<script>window.APP_BUILD = "' + build + '";</script>' + src + TAIL
 (ROOT / "index.html").write_text(index, encoding="utf-8")
 version = "belegbuch-" + hashlib.sha1(index.encode("utf-8")).hexdigest()[:10]
 
@@ -42,7 +64,7 @@ var EXTRA = ['https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.j
 
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(VERSION).then(function (c) {
-    return c.addAll(SHELL).then(function () {
+    return c.addAll(SHELL.map(function (u) { return new Request(u, { cache: 'reload' }); })).then(function () {
       return Promise.all(EXTRA.map(function (u) { return fetch(u, { mode: 'no-cors' }).then(function (r) { return c.put(u, r); }).catch(function () { }); }));
     });
   }).then(function () { return self.skipWaiting(); }));
@@ -58,8 +80,8 @@ self.addEventListener('fetch', function (e) {
   var req = e.request; if (req.method !== 'GET') return;
   var url = new URL(req.url), own = url.origin === location.origin;
   if (own) {
-    /* Eigene Dateien: zuerst Netz (Updates kommen an), ohne Netz aus dem Cache. */
-    e.respondWith(fetch(req).then(function (r) {
+    /* Eigene Dateien: zuerst Netz, am Browser-Cache vorbei (Updates kommen sofort an), ohne Netz aus dem Cache. */
+    e.respondWith(fetch(req.url, { cache: 'no-cache', credentials: 'same-origin' }).then(function (r) {
       if (r && r.ok) { var cp = r.clone(); caches.open(VERSION).then(function (c) { c.put(req, cp); }); }
       return r;
     }).catch(function () {

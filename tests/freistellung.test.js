@@ -35,7 +35,7 @@ const fs = require('fs'), os = require('os');
   const view = async nr => { await page.goto(APP + '#angebote'); await page.click(`#angeboteList article:has-text("${nr}") [data-act="ang-view"]`); await page.waitForSelector('#viewer:not([hidden])'); };
   await view('A-2'); assert(await page.isHidden('#viewerFb'), 'Kunde mit gestellter Rechnung: keine Bescheinigung'); await page.click('[data-act="viewer-close"]');
   await view('A-3'); assert(await page.isHidden('#viewerFb'), 'Privatkunde: keine Bescheinigung'); await page.click('[data-act="viewer-close"]');
-  await view('A-1'); assert(await page.isVisible('#viewerFb') && await page.isChecked('#fbWith'), 'neuer Geschäftskunde: „Freistellungsbescheinigung mitschicken“ angehakt');
+  await view('A-1'); await page.waitForSelector('#viewerFb:not([hidden])', { timeout: 5000 }).catch(() => {}); assert(await page.isVisible('#viewerFb') && await page.isChecked('#fbWith'), 'neuer Geschäftskunde: „Freistellungsbescheinigung mitschicken“ angehakt');
   await page.click('#viewerSend'); await page.waitForTimeout(400);
   const sh = await page.evaluate(() => window.__shared);
   assert(sh && sh.length === 2 && /^Freistellungsbescheinigung-48b\.jpg$/.test(sh[1]), 'Senden: Angebot + Bescheinigung: ' + JSON.stringify(sh));

@@ -124,6 +124,8 @@ App öffnen: https://fliese715.github.io/belegbuch/
   Betrag auch, wenn er im PDF-Text vor „Gesamtbetrag“ steht; die eigene Adresse wird auch als „Kirchstr.“ erkannt.
 - **Beleg-PDF ansehen:** PDFs von Belegen und Ordnern zeichnet die App selbst (pdf.js, Seiten als Bilder), weil
   Android-Browser PDFs im Rahmen nicht zeigen; pdf.js liegt im Offline-Speicher der installierten App.
+- **Abgleich mit Rückfrage:** Bevor der Abgleich Einträge löscht, zeigt er sie und fragt „Entfernen“/„Behalten“; behaltene
+  bekommen einen neuen Zeitstempel und kehren beim nächsten Abgleich aufs andere Gerät zurück.
 - **Freistellungsbescheinigung § 48b:** in Firma & Einstellungen hinterlegen (settings/freistellung: fileId, until, sent);
   geht beim Senden von Angebot/Rechnung an neue Geschäftskunden mit (nicht privat, nicht bei gestellter Rechnung); Ablauf-Hinweis „Äußerst wichtig“ ab 90 Tagen vorher.
 - **Frühere Rechnungen:** „Rechnungs-Datei von Claude laden“ unter Rechnungen übernimmt Rechnungen (+ Baustellen, Kunden, Original-PDF `origPdf`);

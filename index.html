@@ -173,6 +173,8 @@ canvas.sig { display: block; width: 100%; max-width: 420px; height: 130px; backg
 .row.geladen { border-left: 4px solid var(--accent); }
 .geladen-note { border: 1px solid var(--accent); border-radius: 10px; padding: 8px 12px; margin: 0 0 12px; color: var(--accent); font-weight: 600; }
 .todo button.vip { border: 2px solid var(--bad, #c0392b); }
+.syncask { border: 2px solid var(--bad); border-radius: 12px; padding: 10px 14px; }
+.syncask ul { margin: 6px 0; padding-left: 18px; }
 .badge.good { background: var(--good-soft); color: var(--good); border-color: transparent; }
 .badge.warn { background: var(--warn-soft); color: var(--warn); border-color: transparent; }
 .badge.bad { background: var(--bad-soft); color: var(--bad); border-color: transparent; }
@@ -549,6 +551,7 @@ textarea { width: 100%; padding: 10px 12px; background: var(--surface); border: 
         <div class="field" style="margin:0"><label for="syncFile">1. Abgleich-Datei laden</label><input type="file" id="syncFile"></div>
         <button type="button" class="btn" data-act="sync-save">2. Abgleich-Datei speichern</button>
         <p class="hint" id="syncMsg" style="margin:0"></p>
+        <div class="syncask" id="syncAsk" role="alertdialog" aria-label="Löschen beim Abgleich" hidden></div>
       </div>
     </section>
 
@@ -1513,7 +1516,7 @@ textarea { width: 100%; padding: 10px 12px; background: var(--surface); border: 
    * @param {string} text Inhalt der Datei (aus packText(), also Klartext oder verschlüsselt)
    * @returns {Promise<{add:number, upd:number, del:number}>}
    * @throws {{code:'bad'}} wenn die Datei keine Belegbuch-Datei ist */
-  async function syncMerge(text) {
+  async function syncMerge(text, ask) {
     var file = await unpack(text);
     var nf = await importFiles(file.files);
     var inc = file.data, tomb = Object.assign({}, setting('geloescht').map || {});
@@ -1530,11 +1533,21 @@ textarea { width: 100%; padding: 10px 12px; background: var(--surface); border: 
         if (!loc) { await rawSet(c, d.id, d); n.add++; }
         else if (t > (Number(loc._t) || 0)) { await rawSet(c, d.id, d); n.upd++; }
       }
-      var mine = state.data[c].slice();
-      for (var j = 0; j < mine.length; j++) {
-        var m = mine[j], km = c + '/' + m.id;
-        if (c === 'settings' && m.id === 'geloescht') continue;
-        if (tomb[km] != null && tomb[km] >= (Number(m._t) || 0)) { await rawDel(c, m.id); n.del++; }
+    }
+    // Löschen nur nach Rückfrage: Liste zeigen, „Entfernen“ oder „Behalten“ (behaltene gelten danach als neuer und kehren auf das andere Gerät zurück)
+    var gone = [];
+    COLS.forEach(function (c) {
+      state.data[c].forEach(function (m) {
+        if (c === 'settings' && m.id === 'geloescht') return;
+        var km = c + '/' + m.id; if (tomb[km] != null && tomb[km] >= (Number(m._t) || 0)) gone.push({ c: c, id: m.id, doc: m });
+      });
+    });
+    if (gone.length) {
+      var ok = await (ask || syncAskDelete)(gone);
+      for (var g = 0; g < gone.length; g++) {
+        var x = gone[g];
+        if (ok) { await rawDel(x.c, x.id); n.del++; }
+        else { delete tomb[x.c + '/' + x.id]; var kept = Object.assign({}, x.doc, { _t: Date.now() }); delete kept.id; await rawSet(x.c, x.id, kept); n.kept = (n.kept || 0) + 1; }
       }
     }
     if (Object.keys(tomb).length) await rawSet('settings', 'geloescht', { map: tomb, _t: Date.now() });
@@ -1542,7 +1555,27 @@ textarea { width: 100%; padding: 10px 12px; background: var(--surface); border: 
     n.files = nf;
     return n;
   }
-  function syncMsg(n) { return 'Abgleich: ' + n.add + ' neu, ' + n.upd + ' aktualisiert, ' + n.del + ' entfernt' + (n.files ? ', ' + plural(n.files, 'Datei', 'Dateien') + ' übernommen' : '') + '.' + (n.skip ? ' ' + plural(n.skip, 'Eintrag', 'Einträge') + ' nicht übernommen, weil ' + (n.skip === 1 ? 'er' : 'sie') + ' hier inzwischen gelöscht ' + (n.skip === 1 ? 'wurde' : 'wurden') + ' (z. B. durch „Sicherung wiederherstellen“).' : ''); }
+  /** Lesbarer Name eines Eintrags für die Lösch-Rückfrage. */
+  function docLabel(c, m) {
+    var L = { belege: 'Beleg', auftraege: 'Baustelle', angebote: 'Angebot', rechnungen: 'Rechnung', kunden: 'Kunde', termine: 'Termin', notizen: 'Notiz', dokumente: 'Datei', abwesenheit: 'Abwesenheit', settings: 'Einstellung' };
+    var t = c === 'belege' ? (m.vendor || '') + ' · ' + fdate(m.date) + ' · ' + money(Number(m.gross) || 0) : c === 'auftraege' ? m.title : c === 'angebote' || c === 'rechnungen' ? (m.nr || 'Entwurf') + ' · ' + (m.name || '') :
+      c === 'kunden' ? m.name : c === 'termine' ? (m.title || 'Termin') + ' · ' + fdate(m.date) : c === 'notizen' ? noteFirst(m.text) : c === 'dokumente' ? m.name : c === 'abwesenheit' ? fdate(m.from) + '–' + fdate(m.to) : m.id;
+    return (L[c] || c) + ': ' + (t || m.id);
+  }
+  /** Fragt vor dem Löschen beim Abgleich nach. Liefert true = entfernen, false = behalten. */
+  function syncAskDelete(list) {
+    return new Promise(function (res) {
+      var box = $('#syncAsk'); if (!box) { res(false); return; }
+      box.innerHTML = '<p><b>' + (list.length === 1 ? '1 Eintrag wurde' : list.length + ' Einträge wurden') + ' auf dem anderen Gerät gelöscht.</b> Hier auch entfernen?</p><ul>' +
+        list.map(function (x) { return '<li>' + esc(docLabel(x.c, x.doc)) + '</li>'; }).join('') + '</ul>' +
+        '<div class="actions" style="justify-content:flex-start"><button type="button" class="btn primary" id="syncKeep">Behalten</button><button type="button" class="btn danger" id="syncDel">Entfernen</button></div>' +
+        '<p class="hint" style="margin:6px 0 0">„Behalten“: Die Einträge bleiben und kommen beim nächsten Abgleich auch auf das andere Gerät zurück.</p>';
+      box.hidden = false; box.scrollIntoView({ block: 'nearest' });
+      var done = function (v) { box.hidden = true; box.innerHTML = ''; res(v); };
+      $('#syncKeep').onclick = function () { done(false); }; $('#syncDel').onclick = function () { done(true); };
+    });
+  }
+  function syncMsg(n) { return 'Abgleich: ' + n.add + ' neu, ' + n.upd + ' aktualisiert, ' + n.del + ' entfernt' + (n.kept ? ', ' + n.kept + ' behalten' : '') + (n.files ? ', ' + plural(n.files, 'Datei', 'Dateien') + ' übernommen' : '') + '.' + (n.skip ? ' ' + plural(n.skip, 'Eintrag', 'Einträge') + ' nicht übernommen, weil ' + (n.skip === 1 ? 'er' : 'sie') + ' hier inzwischen gelöscht ' + (n.skip === 1 ? 'wurde' : 'wurden') + ' (z. B. durch „Sicherung wiederherstellen“).' : ''); }
   function stamp() { var d = new Date(); return d.toLocaleDateString('de-DE') + ' ' + d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }); }
   /** Übergibt eine Datei an den Nutzer: in Claude über den Speichern-Dialog,
    * sonst als normaler Browser-Download. */

@@ -1601,7 +1601,12 @@ textarea { width: 100%; padding: 10px 12px; background: var(--surface); border: 
         var c = cols[ci], rows = D[c] || [];
         for (var i = 0; i < rows.length; i++) {
           var d = rows[i]; if (!d || !d.id) continue;
-          if (state.data[c].some(function (x) { return x.id === d.id; })) { if (c === 'rechnungen') skip++; continue; }
+          var ex = state.data[c].find(function (x) { return x.id === d.id; });
+          if (ex && c === 'rechnungen' && ex.importiert && d.importiert && (ex.status !== d.status || (ex.paidAt || '') !== (d.paidAt || ''))) {
+            var up = { status: d.status }; if (d.paidAt) up.paidAt = d.paidAt; else if (ex.paidAt) up.paidAt = DB ? null : undefined;
+            await patch('rechnungen', ex.id, up); if (!d.paidAt && !DB) delete ex.paidAt; n.upd = (n.upd || 0) + 1; continue;
+          }
+          if (ex) { if (c === 'rechnungen') skip++; continue; }
           if (c === 'kunden' && kundeByName(d.name)) continue;
           var o = Object.assign({}, d, { _t: Date.now() }); delete o.id;
           if (c === 'rechnungen' && mode !== 'local' && o.origPdf) {
@@ -1614,7 +1619,7 @@ textarea { width: 100%; padding: 10px 12px; background: var(--surface); border: 
       if (!DB) { saveLocal(); render(); }
       msg.textContent = (n.rechnungen ? plural(n.rechnungen, 'Rechnung', 'Rechnungen') + ' übernommen' : 'Keine neue Rechnung') +
         (n.auftraege ? ', ' + plural(n.auftraege, 'Baustelle', 'Baustellen') + ' angelegt' : '') + (n.kunden ? ', ' + plural(n.kunden, 'Kunde', 'Kunden') + ' angelegt' : '') +
-        (skip ? '. ' + plural(skip, 'Rechnung war', 'Rechnungen waren') + ' schon da' : '') + '.' + (n.rechnungen ? ' Nächste Rechnungsnummer: ' + nextReNr() + '.' : '');
+        (n.upd ? ', ' + plural(n.upd, 'Zahlungsstand', 'Zahlungsstände') + ' aktualisiert' : '') + (skip ? '. ' + plural(skip, 'Rechnung war', 'Rechnungen waren') + ' schon da' : '') + '.' + (n.rechnungen ? ' Nächste Rechnungsnummer: ' + nextReNr() + '.' : '');
       toast(n.rechnungen ? plural(n.rechnungen, 'Rechnung', 'Rechnungen') + ' übernommen' : 'Nichts Neues');
     } catch (e) { msg.textContent = e && e.code === 'bad' ? 'Das ist keine Datei von FFH Bau und Büro.' : unpackErr(e); }
   }
@@ -4864,7 +4869,7 @@ var XS = [20, 29, 120, 138, 154, 172, 190], top = y - 4;
       '<button type="button" class="btn primary cta" data-act="re-issue">✓ Rechnung prüfen und stellen</button>';
     else if (A.status === 'Gestellt') actions = '<button type="button" class="btn" data-act="cancel">Schließen</button><button type="button" class="btn" data-act="re-view">PDF ansehen & senden</button><button type="button" class="btn primary cta" data-act="re-paid">✓ Als bezahlt markieren</button>' +
       '<button type="button" class="btn danger stornobtn" data-act="re-storno">Rechnung stornieren</button>';
-    else if (A.status === 'Bezahlt') actions = '<button type="button" class="btn" data-act="cancel">Schließen</button><button type="button" class="btn" data-act="re-view">PDF ansehen</button><button type="button" class="btn danger stornobtn" data-act="re-storno">Rechnung stornieren</button>';
+    else if (A.status === 'Bezahlt') actions = '<button type="button" class="btn" data-act="cancel">Schließen</button><button type="button" class="btn" data-act="re-view">PDF ansehen</button><button type="button" class="btn" data-act="re-unpaid">Doch nicht bezahlt</button><button type="button" class="btn danger stornobtn" data-act="re-storno">Rechnung stornieren</button>';
     else actions = '<button type="button" class="btn" data-act="cancel">Schließen</button>';
     if (reType(A) === 'storno') actions = '<button type="button" class="btn" data-act="cancel">Schließen</button><button type="button" class="btn" data-act="re-view">PDF ansehen & senden</button>';
     var info = A.origPdf ? '<p class="hint" style="margin-bottom:10px">Frühere Rechnung, aus dem Original übernommen. „PDF ansehen“ zeigt das Original-PDF.</p>' : reType(A) === 'storno' ? '<p class="hint" style="margin-bottom:10px">Stornorechnung zur Rechnung ' + esc(A.stornoOfNr || '') + ' vom ' + fdate(A.stornoOfDate) + '. Sie hebt die ursprüngliche Rechnung vollständig auf.</p>' :
@@ -4952,6 +4957,13 @@ var XS = [20, 29, 120, 138, 154, 172, 190], top = y - 4;
     if (!(await saveRe(false))) { A.status = 'Gestellt'; return; }
     try { var a = auftrag(A.auftragId); if (a && reType(A) !== 'abschlag') await patch('auftraege', a.id, { status: 'Bezahlt' }); } catch (e) { /* Status der Baustelle bleibt */ }
     renderRe(); toast('Als bezahlt markiert');
+  }
+  /** „Doch nicht bezahlt“: Bezahlt-Markierung zurücknehmen (z. B. versehentlich gesetzt). */
+  async function unpayRe() {
+    var A = draft.a, was = A.paidAt; A.status = 'Gestellt'; delete A.paidAt;
+    if (!(await saveRe(false))) { A.status = 'Bezahlt'; A.paidAt = was; return; }
+    try { var a = auftrag(A.auftragId); if (a && a.status === 'Bezahlt' && reType(A) !== 'abschlag') await patch('auftraege', a.id, { status: 'Berechnet' }); } catch (e) { /* Status der Baustelle bleibt */ }
+    renderRe(); toast('Wieder offen');
   }
   async function stornoRe(btn) {
     if (!draft.confirm) { draft.confirm = true; btn.textContent = 'Wirklich stornieren?'; btn.classList.add('armed'); return; }
@@ -5144,6 +5156,7 @@ var XS = [20, 29, 120, 138, 154, 172, 190], top = y - 4;
       else if (act === 're-view-list') { var rx = state.data.rechnungen.find(function (q) { return q.id === a.dataset.id; }); if (rx) reView(rx, rx.id); }
       else if (act === 're-pdf') pdfReFile();
       else if (act === 're-paid') payRe();
+      else if (act === 're-unpaid') unpayRe();
       else if (act === 're-storno') stornoRe(a);
       else if (act === 're-storno-list') { openRechnung(a.dataset.id); setTimeout(function () { var sb = document.querySelector('#sheet [data-act="re-storno"]'); if (sb) stornoRe(sb); }, 60); }
       else if (act === 're-del') delRe(a);

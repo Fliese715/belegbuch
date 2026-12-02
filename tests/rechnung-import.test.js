@@ -24,5 +24,15 @@ const fs = require('fs'), os = require('os');
   assert(await page.$$eval('#rechnungenList article', e => e.length) === 2, 'zweimal laden: keine Doppel');
   await page.click('#rechnungenList article >> nth=1', { position: { x: 30, y: 14 } }); await page.waitForSelector('#sheet:not([hidden])');
   assert(/aus dem Original übernommen/.test(await page.textContent('#sheet')), 'Rechnung zeigt Hinweis aufs Original');
+  await page.click('[data-act="cancel"]').catch(() => {});
+  // erneut laden mit geändertem Zahlungsstand: 02 doch nicht bezahlt → wird aktualisiert
+  const o = JSON.parse(fs.readFileSync(tmp + '/re.json')); o.data.rechnungen.forEach(r => { r.importiert = 'x'; }); fs.writeFileSync(tmp + '/re2.json', JSON.stringify(o));
+  await page.evaluate(() => { const r = JSON.parse(localStorage.getItem('belegbuch:rechnungen')); r.forEach(x => x.importiert = 'x'); r[0].paidAt = '2026-04-03'; localStorage.setItem('belegbuch:rechnungen', JSON.stringify(r)); });
+  await page.reload(); o.data.rechnungen[0].status = 'Gestellt'; fs.writeFileSync(tmp + '/re2.json', JSON.stringify(o));
+  await page.setInputFiles('#reImport', tmp + '/re2.json'); await page.waitForFunction(() => /aktualisiert/.test(document.querySelector('#reImportMsg').textContent));
+  assert(await page.evaluate(() => JSON.parse(localStorage.getItem('belegbuch:rechnungen')).find(x => x.id === 'r1').status) === 'Gestellt', 'neuer Zahlungsstand einer übernommenen Rechnung wird aktualisiert');
+  await page.click('#rechnungenList article:has-text("02. ")', { position: { x: 30, y: 14 } }); await page.waitForSelector('[data-act="re-paid"]'); await page.click('[data-act="re-paid"]'); await page.waitForSelector('[data-act="re-unpaid"]');
+  await page.click('[data-act="re-unpaid"]'); await page.waitForTimeout(300);
+  assert(await page.evaluate(() => { const x = JSON.parse(localStorage.getItem('belegbuch:rechnungen')).find(x => x.id === 'r1'); return x.status === 'Gestellt' && !x.paidAt; }), '„Doch nicht bezahlt“ nimmt die Zahlung zurück');
   console.log('Fehler:', errs.join('|') || 'keine'); await b.close();
 })();

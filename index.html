@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#1747a6"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><style>:root{color-scheme:light;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}body{margin:0;font:14px system-ui,sans-serif}img{max-width:100%}[hidden]{display:none!important}</style></head><body><script>window.APP_BUILD = "03.12.2026 12:32";</script><!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#1747a6"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><style>:root{color-scheme:light;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}body{margin:0;font:14px system-ui,sans-serif}img{max-width:100%}[hidden]{display:none!important}</style></head><body><script>window.APP_BUILD = "03.12.2026 12:46";</script><!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <title>FFH Bau und Büro</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
@@ -655,6 +655,7 @@ textarea { width: 100%; padding: 10px 12px; background: var(--surface); border: 
         <p class="hint" id="reImportMsg" role="status" hidden></p>
       </div>
       <div class="listbar">
+        <label class="check"><input type="checkbox" id="re-open"> Nur offene</label>
         <span class="sum" id="rechnungenSum"></span>
       </div>
       <div class="list" id="rechnungenList"></div>
@@ -5409,14 +5410,19 @@ var XS = [20, 29, 120, 138, 154, 172, 190], top = y - 4;
     var A = draft.a;
     saveBlob(RE_LABEL[reType(A)] + '-' + safeName(A.nr || 'Entwurf') + '.pdf', pdfAng(A, setting('firma'), true, A.annex && A.amSnap ? A.amSnap : null));
   }
+  /* „Nur offene“ unter Rechnungen: Entwürfe und gestellte, noch nicht bezahlte Rechnungen (ohne Stornos). Merkt sich das Gerät. */
+  var RE_OPEN_KEY = 'belegbuch:ui-re-open';
+  function reOpenOnly() { try { return localStorage.getItem(RE_OPEN_KEY) === '1'; } catch (e) { return false; } }
+  function reIsOpen(x) { return (x.status === 'Gestellt' || x.status === 'Entwurf') && reType(x) !== 'storno'; }
   function renderRechnungen() {
-    var el = $('#rechnungenList'), note = stateNote();
+    var el = $('#rechnungenList'), note = stateNote(), cb = $('#re-open'); if (cb) cb.checked = reOpenOnly();
     if (note) { el.innerHTML = note; $('#rechnungenSum').textContent = ''; return; }
     var rows = state.data.rechnungen.slice().sort(function (a, b) { return (b.date || '').localeCompare(a.date || '') || (b.nr || '').localeCompare(a.nr || ''); });
     var open = rows.filter(function (x) { return x.status === 'Gestellt' && reType(x) !== 'storno'; });
     var late = open.filter(function (x) { return x.due && x.due < today(); });
     $('#rechnungenSum').innerHTML = rows.length + (rows.length === 1 ? ' Rechnung' : ' Rechnungen') + ' · offen: <span class="num">' + money(sum(open, payable)) + '</span>' + (late.length ? ' · ' + late.length + ' überfällig' : '');
     if (!rows.length) { el.innerHTML = '<div class="empty">Noch keine Rechnungen. Öffne unter „Baustellen & Materialeinkauf“ eine Baustelle und tippe auf „Rechnung“. Die Mengen kommen aus dem Aufmaß.</div>'; return; }
+    if (reOpenOnly()) { rows = rows.filter(reIsOpen); if (!rows.length) { el.innerHTML = '<div class="empty">Keine offenen Rechnungen – alles bezahlt.</div>'; return; } }
     el.innerHTML = rows.map(function (x) {
       var cls = x.status === 'Bezahlt' ? 'good' : x.status === 'Storniert' || x.status === 'Storno' ? 'bad' : x.status === 'Entwurf' ? 'warn' : '';
       var od = x.status === 'Gestellt' && x.due && x.due < today(), t = reType(x), nm = nextMahn(x), lm = (x.mahn || []).slice(-1)[0];
@@ -5709,6 +5715,7 @@ var XS = [20, 29, 120, 138, 154, 172, 190], top = y - 4;
     if (t.id === 'fb-month') { state.fb.month = t.value; renderBelege(); }
     else if (t.id === 'fb-cat') { state.fb.cat = t.value; renderBelege(); }
     else if (t.id === 'fb-nophoto') { state.fb.nophoto = t.checked; renderBelege(); }
+    else if (t.id === 're-open') { try { localStorage.setItem(RE_OPEN_KEY, t.checked ? '1' : '0'); } catch (e) { /* kein Speicher */ } renderRechnungen(); }
     else if (t.id === 'fa-open') { state.fa.open = t.checked; faSave(); renderAuftraege(); }
     else if (t.id === 'f-kind') {
       $('#f-status').innerHTML = options(STAT[t.value], STAT[t.value][0]);

@@ -655,6 +655,7 @@ textarea { width: 100%; padding: 10px 12px; background: var(--surface); border: 
         <p class="hint" id="reImportMsg" role="status" hidden></p>
       </div>
       <div class="listbar">
+        <label class="check"><input type="checkbox" id="re-open"> Nur offene</label>
         <span class="sum" id="rechnungenSum"></span>
       </div>
       <div class="list" id="rechnungenList"></div>
@@ -5409,14 +5410,19 @@ var XS = [20, 29, 120, 138, 154, 172, 190], top = y - 4;
     var A = draft.a;
     saveBlob(RE_LABEL[reType(A)] + '-' + safeName(A.nr || 'Entwurf') + '.pdf', pdfAng(A, setting('firma'), true, A.annex && A.amSnap ? A.amSnap : null));
   }
+  /* „Nur offene“ unter Rechnungen: Entwürfe und gestellte, noch nicht bezahlte Rechnungen (ohne Stornos). Merkt sich das Gerät. */
+  var RE_OPEN_KEY = 'belegbuch:ui-re-open';
+  function reOpenOnly() { try { return localStorage.getItem(RE_OPEN_KEY) === '1'; } catch (e) { return false; } }
+  function reIsOpen(x) { return (x.status === 'Gestellt' || x.status === 'Entwurf') && reType(x) !== 'storno'; }
   function renderRechnungen() {
-    var el = $('#rechnungenList'), note = stateNote();
+    var el = $('#rechnungenList'), note = stateNote(), cb = $('#re-open'); if (cb) cb.checked = reOpenOnly();
     if (note) { el.innerHTML = note; $('#rechnungenSum').textContent = ''; return; }
     var rows = state.data.rechnungen.slice().sort(function (a, b) { return (b.date || '').localeCompare(a.date || '') || (b.nr || '').localeCompare(a.nr || ''); });
     var open = rows.filter(function (x) { return x.status === 'Gestellt' && reType(x) !== 'storno'; });
     var late = open.filter(function (x) { return x.due && x.due < today(); });
     $('#rechnungenSum').innerHTML = rows.length + (rows.length === 1 ? ' Rechnung' : ' Rechnungen') + ' · offen: <span class="num">' + money(sum(open, payable)) + '</span>' + (late.length ? ' · ' + late.length + ' überfällig' : '');
     if (!rows.length) { el.innerHTML = '<div class="empty">Noch keine Rechnungen. Öffne unter „Baustellen & Materialeinkauf“ eine Baustelle und tippe auf „Rechnung“. Die Mengen kommen aus dem Aufmaß.</div>'; return; }
+    if (reOpenOnly()) { rows = rows.filter(reIsOpen); if (!rows.length) { el.innerHTML = '<div class="empty">Keine offenen Rechnungen – alles bezahlt.</div>'; return; } }
     el.innerHTML = rows.map(function (x) {
       var cls = x.status === 'Bezahlt' ? 'good' : x.status === 'Storniert' || x.status === 'Storno' ? 'bad' : x.status === 'Entwurf' ? 'warn' : '';
       var od = x.status === 'Gestellt' && x.due && x.due < today(), t = reType(x), nm = nextMahn(x), lm = (x.mahn || []).slice(-1)[0];
@@ -5709,6 +5715,7 @@ var XS = [20, 29, 120, 138, 154, 172, 190], top = y - 4;
     if (t.id === 'fb-month') { state.fb.month = t.value; renderBelege(); }
     else if (t.id === 'fb-cat') { state.fb.cat = t.value; renderBelege(); }
     else if (t.id === 'fb-nophoto') { state.fb.nophoto = t.checked; renderBelege(); }
+    else if (t.id === 're-open') { try { localStorage.setItem(RE_OPEN_KEY, t.checked ? '1' : '0'); } catch (e) { /* kein Speicher */ } renderRechnungen(); }
     else if (t.id === 'fa-open') { state.fa.open = t.checked; faSave(); renderAuftraege(); }
     else if (t.id === 'f-kind') {
       $('#f-status').innerHTML = options(STAT[t.value], STAT[t.value][0]);

@@ -33,5 +33,16 @@ const fs = require('fs'), os = require('os');
   const m2 = await page.textContent('#reImportMsg');
   assert(/Materialliste bei 1 Baustelle eingetragen, 1 Notiz aktualisiert/.test(m2), 'Meldung 2: ' + m2);
   assert(await page.evaluate(() => JSON.parse(localStorage.getItem('belegbuch:auftraege'))[0].material[0].t === 'Dichtband' && JSON.parse(localStorage.getItem('belegbuch:notizen'))[0].text === 'Aufgaben neu'), 'Material und Notiz übernommen');
+  // dritte Fassung: Änderung (Wedi raus, Preis 1.900) nur wenn lokal noch alter Wert
+  const o3 = JSON.parse(fs.readFileSync(tmp + '/b2.json')); const r3 = o3.data.auftraege[0];
+  r3.aendern = { amount: 1900 }; r3.wenn = { amount: 2200 }; r3.materialOhne = ['Dichtband']; r3.materialDazu = [{ t: 'Fliesenkleber', q: '2', u: '×', n: '25 kg Sack', ok: false }];
+  await page.evaluate(() => { const A = JSON.parse(localStorage.getItem('belegbuch:auftraege')); A[0].material[0].ok = true; A[0].material.push({ t: 'Silikon', q: '1', u: '×', n: '', ok: true }); localStorage.setItem('belegbuch:auftraege', JSON.stringify(A)); });
+  fs.writeFileSync(tmp + '/b3.json', JSON.stringify(o3));
+  await page.reload(); await page.waitForSelector('label[for="reImport"]');
+  await page.setInputFiles('#reImport', tmp + '/b3.json'); await page.waitForFunction(() => /geändert/.test(document.querySelector('#reImportMsg').textContent));
+  const a3 = await page.evaluate(() => JSON.parse(localStorage.getItem('belegbuch:auftraege'))[0]);
+  assert(a3.amount === 1900 && a3.material.map(m => m.t + (m.ok ? '✓' : '')).join(',') === 'Silikon✓,Fliesenkleber' && !a3.aendern, 'Änderung: Preis, Material raus/dazu, Abgehaktes bleibt: ' + JSON.stringify(a3.material));
+  await page.setInputFiles('#reImport', tmp + '/b3.json'); await page.waitForTimeout(400);
+  assert((await page.evaluate(() => JSON.parse(localStorage.getItem('belegbuch:auftraege'))[0].material.length)) === 2, 'nochmal laden: nichts doppelt');
   console.log('Fehler:', errs.join('|') || 'keine'); await b.close();
 })();

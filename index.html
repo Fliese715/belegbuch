@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#1747a6"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><style>:root{color-scheme:light;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}body{margin:0;font:14px system-ui,sans-serif}img{max-width:100%}[hidden]{display:none!important}</style></head><body><script>window.APP_BUILD = "03.12.2026 10:57";</script><!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#1747a6"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><style>:root{color-scheme:light;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}body{margin:0;font:14px system-ui,sans-serif}img{max-width:100%}[hidden]{display:none!important}</style></head><body><script>window.APP_BUILD = "03.12.2026 12:32";</script><!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <title>FFH Bau und Büro</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
@@ -1915,6 +1915,16 @@ textarea { width: 100%; padding: 10px 12px; background: var(--surface); border: 
             if (Object.keys(kp).length) await patch('auftraege', ex.id, kp);
             continue;
           }
+          if (ex && c === 'auftraege' && (d.aendern || d.materialOhne)) {
+            // Änderungsdatei: Felder nur ändern, wenn sie lokal noch den erwarteten alten Wert haben; Material einzeln entfernen
+            var ap = {}, w = d.wenn || {};
+            Object.keys(d.aendern || {}).forEach(function (k) { if (!(k in w) || JSON.stringify(ex[k]) === JSON.stringify(w[k])) ap[k] = d.aendern[k]; });
+            if (!matItems(ex).length && matItems(d).length) ap.material = d.material;
+            else if (d.materialOhne && matItems(ex).length) { var drop = d.materialOhne.map(function (t) { return String(t).toLowerCase(); }), L0 = matItems(ex), L1 = L0.filter(function (m) { return drop.indexOf(String(m.t).toLowerCase()) < 0; }); if (L1.length !== L0.length) ap.material = L1; }
+            if (d.materialDazu && matItems(ex).length) { var have = (ap.material || matItems(ex)).map(function (m) { return String(m.t).toLowerCase(); }); var add = d.materialDazu.filter(function (m) { return have.indexOf(String(m.t).toLowerCase()) < 0; }); if (add.length) ap.material = (ap.material || matItems(ex)).concat(add); }
+            if (Object.keys(ap).length) { await patch('auftraege', ex.id, ap); n.chg = (n.chg || 0) + 1; }
+            continue;
+          }
           if (ex && c === 'auftraege' && matItems(d).length && !matItems(ex).length) { await patch('auftraege', ex.id, { material: d.material }); n.mat = (n.mat || 0) + 1; continue; }
           if (ex && c === 'notizen' && d.alterText != null && ex.text === d.alterText && d.text !== ex.text) { await patch('notizen', ex.id, { text: d.text }); n.nupd = (n.nupd || 0) + 1; continue; }
           if (ex || d.nurKm) { if (c === 'rechnungen') skip++; continue; }
@@ -1928,12 +1938,13 @@ textarea { width: 100%; padding: 10px 12px; background: var(--surface); border: 
             var fd = files[o.fileId]; delete o.fileId;
             if (fd && fd.b64 && ASSETS) { try { o.fileId = await storeFile(new Blob([unb64(fd.b64)], { type: fd.type || 'application/pdf' }), fd.name || ''); } catch (e3) { /* ohne Datei */ } }
           }
+          ['aendern', 'wenn', 'materialOhne', 'materialDazu', 'nurKm', 'alterText'].forEach(function (k) { delete o[k]; });
           await persist(c, d.id, o); n[c]++;
         }
       }
       if (!DB) { saveLocal(); render(); }
-      msg.textContent = (n.rechnungen ? plural(n.rechnungen, 'Rechnung', 'Rechnungen') + ' übernommen' : (n.auftraege || n.km || n.dsl || n.notizen || n.dokumente || n.upd || n.mat || n.nupd) ? 'Übernommen' : 'Keine neue Rechnung') +
-        (n.auftraege ? ', ' + plural(n.auftraege, 'Baustelle', 'Baustellen') + ' angelegt' : '') + (n.kunden ? ', ' + plural(n.kunden, 'Kunde', 'Kunden') + ' angelegt' : '') + (n.dokumente ? ', ' + plural(n.dokumente, 'PDF', 'PDFs') + ' abgelegt' : '') + (n.notizen ? ', ' + plural(n.notizen, 'Notiz', 'Notizen') + ' angelegt' : '') + (n.mat ? ', Materialliste bei ' + plural(n.mat, 'Baustelle', 'Baustellen') + ' eingetragen' : '') + (n.nupd ? ', ' + plural(n.nupd, 'Notiz', 'Notizen') + ' aktualisiert' : '') +
+      msg.textContent = (n.rechnungen ? plural(n.rechnungen, 'Rechnung', 'Rechnungen') + ' übernommen' : (n.auftraege || n.km || n.dsl || n.notizen || n.dokumente || n.upd || n.mat || n.nupd || n.chg) ? 'Übernommen' : 'Keine neue Rechnung') +
+        (n.auftraege ? ', ' + plural(n.auftraege, 'Baustelle', 'Baustellen') + ' angelegt' : '') + (n.kunden ? ', ' + plural(n.kunden, 'Kunde', 'Kunden') + ' angelegt' : '') + (n.dokumente ? ', ' + plural(n.dokumente, 'PDF', 'PDFs') + ' abgelegt' : '') + (n.notizen ? ', ' + plural(n.notizen, 'Notiz', 'Notizen') + ' angelegt' : '') + (n.mat ? ', Materialliste bei ' + plural(n.mat, 'Baustelle', 'Baustellen') + ' eingetragen' : '') + (n.nupd ? ', ' + plural(n.nupd, 'Notiz', 'Notizen') + ' aktualisiert' : '') + (n.chg ? ', ' + plural(n.chg, 'Baustelle', 'Baustellen') + ' geändert' : '') +
         (n.upd ? ', ' + plural(n.upd, 'Zahlungsstand', 'Zahlungsstände') + ' aktualisiert' : '') + (n.km ? ', Fahrten bei ' + plural(n.km, 'Baustelle', 'Baustellen') + ' eingetragen (geschätzt)' : '') + (n.dsl ? ', Dieselpreis bei ' + plural(n.dsl, 'Baustelle', 'Baustellen') + ' eingetragen' : '') + (skip ? '. ' + plural(skip, 'Rechnung war', 'Rechnungen waren') + ' schon da' : '') + '.' + (n.rechnungen ? ' Nächste Rechnungsnummer: ' + nextReNr() + '.' : '');
       toast(n.rechnungen ? plural(n.rechnungen, 'Rechnung', 'Rechnungen') + ' übernommen' : n.auftraege ? plural(n.auftraege, 'Baustelle', 'Baustellen') + ' angelegt' : n.km || n.dsl ? 'Fahrten/Diesel eingetragen' : 'Nichts Neues');
     } catch (e) { msg.textContent = e && e.code === 'bad' ? 'Das ist keine Datei von FFH Bau und Büro.' : unpackErr(e); }

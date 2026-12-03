@@ -148,6 +148,7 @@ App öffnen: https://fliese715.github.io/belegbuch/
 - **Beleg-Datei von Claude laden:** Knopf in „Kosten & Fahrten“; übernimmt nur Belege + Foto, markiert sie „Geladen am … · bitte prüfen“
 - **Fahrten-Datei / Dieselkosten:** Rechnungs-Datei kann geschätzte Fahrten (Strecke, Anzahl, Hinweis „geschätzt“) bei Baustellen ohne Fahrten nachtragen; Verbrauch (l/100 km) und Standard-Dieselpreis in „Firma und Preise“, eigener Dieselpreis je Baustelle (Bauzeit) im Auftrag, Diesel-Liter und -Kosten in Nachkalkulation und Jahresübersicht.
 - **Baustellen-Datei von Claude:** dieselbe Ladefunktion übernimmt auch Notizen und PDFs (Bestellungen) zur Baustelle, nichts doppelt.
+- **Material je Baustelle/Bestellung:** eigenes Feld (eine Zeile je Position), auf der Karte sichtbar mit Abhaken „besorgt“; „Als Bestellung anlegen“ aus dem Aufmaß füllt die Liste statt der Notiz.
   (Feld `geladen`), bis sie gespeichert werden; Hinweis in „Termine & Erledigen“; kein Doppel bei gleicher ID.
 - **Aufmaß → Rechnung:** Knopf „In Rechnung übernehmen“ im Aufmaß: offener Rechnungsentwurf bekommt die Mengen,
   sonst neue Rechnung (Preise aus dem Angebot der Baustelle, sonst Preisliste).

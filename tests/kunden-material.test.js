@@ -55,7 +55,7 @@ const assert = (ok, msg) => { console.log((ok ? 'ok   ' : 'FALSCH ') + msg); if 
   assert(/Abdichtung.*2 × 7 kg Eimer\s*7,2 kg/.test(m), 'Abdichtung 6 m² = 7,2 kg = 2 Eimer');
   await page.click('[data-act="mat-order"]'); await page.waitForTimeout(300);
   const o = await page.evaluate(() => JSON.parse(localStorage.getItem('belegbuch:auftraege')).find(a => a.kind === 'lieferant'));
-  assert(o && o.title === 'Material für Bad EG' && /Fliesenkleber/.test(o.note), 'Bestellung „Material für Bad EG“ mit Liste angelegt');
+  assert(o && o.title === 'Material für Bad EG' && (o.material || []).some(m => /Fliesenkleber/.test(m.t)) && !o.note, 'Bestellung „Material für Bad EG“ mit Materialliste (nicht in der Notiz)');
   await page.click('[data-act="am-save"]'); await page.waitForTimeout(300);
   assert(await page.evaluate(() => JSON.parse(localStorage.getItem('belegbuch:auftraege')).find(a => a.id === 'b1').aufmass.abd) === 6, 'Abdichtungsfläche wird mit dem Aufmaß gespeichert');
   // Verbrauchswert ändern

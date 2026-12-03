@@ -25,5 +25,13 @@ const fs = require('fs'), os = require('os');
   await page.goto(APP); await page.waitForSelector('#backupInfo', { state: 'attached' });
   await page.click('.mtile[data-tab="auftraege"]'); await page.click('#auftraegeList article:has-text("Meinke") .vendor'); await page.waitForSelector('#noteBox');
   assert(/11 m² verlegen/.test(await page.textContent('#noteBox')), 'Notiz erscheint in der Baustelle');
+  // zweite Fassung: Materialliste nachtragen, unveränderte Notiz ersetzen
+  const o = JSON.parse(fs.readFileSync(tmp + '/b.json')); o.data.auftraege[0].material = [{ t: 'Dichtband', q: '14,70', u: 'm', n: '', ok: false }];
+  o.data.notizen[0].alterText = o.data.notizen[0].text; o.data.notizen[0].text = 'Aufgaben neu'; fs.writeFileSync(tmp + '/b2.json', JSON.stringify(o));
+  await page.goto(APP + '#rechnungen'); await page.waitForSelector('label[for="reImport"]');
+  await page.setInputFiles('#reImport', tmp + '/b2.json'); await page.waitForFunction(() => /Materialliste/.test(document.querySelector('#reImportMsg').textContent));
+  const m2 = await page.textContent('#reImportMsg');
+  assert(/Materialliste bei 1 Baustelle eingetragen, 1 Notiz aktualisiert/.test(m2), 'Meldung 2: ' + m2);
+  assert(await page.evaluate(() => JSON.parse(localStorage.getItem('belegbuch:auftraege'))[0].material[0].t === 'Dichtband' && JSON.parse(localStorage.getItem('belegbuch:notizen'))[0].text === 'Aufgaben neu'), 'Material und Notiz übernommen');
   console.log('Fehler:', errs.join('|') || 'keine'); await b.close();
 })();

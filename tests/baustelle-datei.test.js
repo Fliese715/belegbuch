@@ -1,0 +1,29 @@
+// Baustellen-Datei von Claude: legt Baustelle mit Notiz und Bestellungs-PDF an, nichts doppelt.
+const APP = 'file://' + require('path').resolve(__dirname, '../index.html');
+const { chromium } = require('playwright');
+const fs = require('fs'), os = require('os');
+(async () => {
+  const b = await chromium.launch(); const page = await (await b.newContext({ viewport: { width: 400, height: 860 } })).newPage();
+  const errs = []; page.on('pageerror', e => errs.push(e.message));
+  await page.route('**/*', r => /^(file|blob):/.test(r.request().url()) ? r.continue() : r.abort());
+  const assert = (ok, msg) => { console.log((ok ? 'ok   ' : 'FALSCH ') + msg); if (!ok) process.exitCode = 1; };
+  const tmp = fs.mkdtempSync(os.tmpdir() + '/bd'); const y = new Date().getFullYear();
+  fs.writeFileSync(tmp + '/b.json', JSON.stringify({ app: 'belegbuch', v: 1, data: {
+    auftraege: [{ id: 'aM', kind: 'kunde', title: 'Meinke Richtenberg', party: 'Siccum', status: 'Beauftragt', amount: 2200, date: y + '-09-14', site: 'Bahnhofstr. 29, 18461 Richtenberg', siteKm: 18.8, visits: 6 }],
+    notizen: [{ id: 'nM', text: 'Aufgaben laut Bestellung\n- 11 m² verlegen', date: y + '-12-03', auftragId: 'aM', refColl: '', refId: '' }],
+    dokumente: [{ id: 'dM', name: 'Bestellung 26607729.pdf', date: y + '-09-14', note: '', fileId: 'fB', auftragId: 'aM' }] },
+    files: { fB: { type: 'application/pdf', name: 'Bestellung.pdf', b64: Buffer.from('%PDF-1.4 Test').toString('base64') } } }));
+  await page.goto(APP + '#rechnungen'); await page.waitForSelector('label[for="reImport"]');
+  await page.setInputFiles('#reImport', tmp + '/b.json'); await page.waitForFunction(() => /angelegt/.test(document.querySelector('#reImportMsg').textContent));
+  const m = await page.textContent('#reImportMsg');
+  assert(/^Übernommen, 1 Baustelle angelegt, 1 PDF abgelegt, 1 Notiz angelegt\.$/.test(m), 'Meldung: ' + m);
+  await page.setInputFiles('#reImport', tmp + '/b.json'); await page.waitForTimeout(500);
+  const cnt = await page.evaluate(() => ['auftraege', 'notizen', 'dokumente'].map(c => JSON.parse(localStorage.getItem('belegbuch:' + c) || '[]').length).join(','));
+  assert(cnt === '1,1,1', 'zweimal laden: nichts doppelt (' + cnt + ')');
+  const has = await page.evaluate(() => new Promise(r => { const q = indexedDB.open('belegbuch-sicherung', 2); q.onsuccess = () => { try { const db = q.result, st = db.transaction('files').objectStore('files'); const g = st.get('fB'); g.onsuccess = () => r(!!g.result); g.onerror = () => r(false); } catch (e) { r('err ' + e.message); } }; q.onerror = () => r(false); }));
+  assert(has === true, 'PDF der Bestellung gespeichert: ' + has);
+  await page.goto(APP); await page.waitForSelector('#backupInfo', { state: 'attached' });
+  await page.click('.mtile[data-tab="auftraege"]'); await page.click('#auftraegeList article:has-text("Meinke") .vendor'); await page.waitForSelector('#noteBox');
+  assert(/11 m² verlegen/.test(await page.textContent('#noteBox')), 'Notiz erscheint in der Baustelle');
+  console.log('Fehler:', errs.join('|') || 'keine'); await b.close();
+})();

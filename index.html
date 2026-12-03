@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#1747a6"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><style>:root{color-scheme:light;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}body{margin:0;font:14px system-ui,sans-serif}img{max-width:100%}[hidden]{display:none!important}</style></head><body><script>window.APP_BUILD = "02.12.2026 23:45";</script><!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#1747a6"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><style>:root{color-scheme:light;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}body{margin:0;font:14px system-ui,sans-serif}img{max-width:100%}[hidden]{display:none!important}</style></head><body><script>window.APP_BUILD = "03.12.2026 10:36";</script><!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <title>FFH Bau und Büro</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
@@ -1885,10 +1885,10 @@ textarea { width: 100%; padding: 10px 12px; background: var(--surface); border: 
     var msg = $('#reImportMsg'); if (!f) return; msg.hidden = false;
     try {
       var file = await unpack(await f.text()), D = file.data || {}, files = file.files || {}, n = { rechnungen: 0, auftraege: 0, kunden: 0 }, skip = 0;
-      var used = {}; (D.rechnungen || []).forEach(function (r) { if (r.origPdf) used[r.origPdf] = 1; });
+      var used = {}; (D.rechnungen || []).forEach(function (r) { if (r.origPdf) used[r.origPdf] = 1; }); (D.dokumente || []).forEach(function (r) { if (r.fileId) used[r.fileId] = 1; });
       var fx = {}; Object.keys(files).forEach(function (k) { if (used[k]) fx[k] = files[k]; });
       if (mode === 'local' && Object.keys(fx).length) await importFiles(fx);
-      var cols = ['kunden', 'auftraege', 'rechnungen'];
+      var cols = ['kunden', 'auftraege', 'rechnungen', 'dokumente', 'notizen']; n.dokumente = 0; n.notizen = 0;
       for (var ci = 0; ci < cols.length; ci++) {
         var c = cols[ci], rows = D[c] || [];
         for (var i = 0; i < rows.length; i++) {
@@ -1912,14 +1912,18 @@ textarea { width: 100%; padding: 10px 12px; background: var(--surface); border: 
             var fl = files[o.origPdf]; delete o.origPdf;
             if (fl && fl.b64 && ASSETS) { try { o.origPdf = await storeFile(new Blob([unb64(fl.b64)], { type: 'application/pdf' }), fl.name || ''); } catch (e2) { /* ohne Original */ } }
           }
+          if (c === 'dokumente' && mode !== 'local' && o.fileId) {
+            var fd = files[o.fileId]; delete o.fileId;
+            if (fd && fd.b64 && ASSETS) { try { o.fileId = await storeFile(new Blob([unb64(fd.b64)], { type: fd.type || 'application/pdf' }), fd.name || ''); } catch (e3) { /* ohne Datei */ } }
+          }
           await persist(c, d.id, o); n[c]++;
         }
       }
       if (!DB) { saveLocal(); render(); }
-      msg.textContent = (n.rechnungen ? plural(n.rechnungen, 'Rechnung', 'Rechnungen') + ' übernommen' : n.km ? 'Keine neue Rechnung' : 'Keine neue Rechnung') +
-        (n.auftraege ? ', ' + plural(n.auftraege, 'Baustelle', 'Baustellen') + ' angelegt' : '') + (n.kunden ? ', ' + plural(n.kunden, 'Kunde', 'Kunden') + ' angelegt' : '') +
+      msg.textContent = (n.rechnungen ? plural(n.rechnungen, 'Rechnung', 'Rechnungen') + ' übernommen' : (n.auftraege || n.km || n.dsl || n.notizen || n.dokumente || n.upd) ? 'Übernommen' : 'Keine neue Rechnung') +
+        (n.auftraege ? ', ' + plural(n.auftraege, 'Baustelle', 'Baustellen') + ' angelegt' : '') + (n.kunden ? ', ' + plural(n.kunden, 'Kunde', 'Kunden') + ' angelegt' : '') + (n.dokumente ? ', ' + plural(n.dokumente, 'PDF', 'PDFs') + ' abgelegt' : '') + (n.notizen ? ', ' + plural(n.notizen, 'Notiz', 'Notizen') + ' angelegt' : '') +
         (n.upd ? ', ' + plural(n.upd, 'Zahlungsstand', 'Zahlungsstände') + ' aktualisiert' : '') + (n.km ? ', Fahrten bei ' + plural(n.km, 'Baustelle', 'Baustellen') + ' eingetragen (geschätzt)' : '') + (n.dsl ? ', Dieselpreis bei ' + plural(n.dsl, 'Baustelle', 'Baustellen') + ' eingetragen' : '') + (skip ? '. ' + plural(skip, 'Rechnung war', 'Rechnungen waren') + ' schon da' : '') + '.' + (n.rechnungen ? ' Nächste Rechnungsnummer: ' + nextReNr() + '.' : '');
-      toast(n.rechnungen ? plural(n.rechnungen, 'Rechnung', 'Rechnungen') + ' übernommen' : n.km || n.dsl ? 'Fahrten/Diesel eingetragen' : 'Nichts Neues');
+      toast(n.rechnungen ? plural(n.rechnungen, 'Rechnung', 'Rechnungen') + ' übernommen' : n.auftraege ? plural(n.auftraege, 'Baustelle', 'Baustellen') + ' angelegt' : n.km || n.dsl ? 'Fahrten/Diesel eingetragen' : 'Nichts Neues');
     } catch (e) { msg.textContent = e && e.code === 'bad' ? 'Das ist keine Datei von FFH Bau und Büro.' : unpackErr(e); }
   }
   async function syncLoad(f) {

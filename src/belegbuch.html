@@ -1885,10 +1885,10 @@ textarea { width: 100%; padding: 10px 12px; background: var(--surface); border: 
     var msg = $('#reImportMsg'); if (!f) return; msg.hidden = false;
     try {
       var file = await unpack(await f.text()), D = file.data || {}, files = file.files || {}, n = { rechnungen: 0, auftraege: 0, kunden: 0 }, skip = 0;
-      var used = {}; (D.rechnungen || []).forEach(function (r) { if (r.origPdf) used[r.origPdf] = 1; });
+      var used = {}; (D.rechnungen || []).forEach(function (r) { if (r.origPdf) used[r.origPdf] = 1; }); (D.dokumente || []).forEach(function (r) { if (r.fileId) used[r.fileId] = 1; });
       var fx = {}; Object.keys(files).forEach(function (k) { if (used[k]) fx[k] = files[k]; });
       if (mode === 'local' && Object.keys(fx).length) await importFiles(fx);
-      var cols = ['kunden', 'auftraege', 'rechnungen'];
+      var cols = ['kunden', 'auftraege', 'rechnungen', 'dokumente', 'notizen']; n.dokumente = 0; n.notizen = 0;
       for (var ci = 0; ci < cols.length; ci++) {
         var c = cols[ci], rows = D[c] || [];
         for (var i = 0; i < rows.length; i++) {
@@ -1912,14 +1912,18 @@ textarea { width: 100%; padding: 10px 12px; background: var(--surface); border: 
             var fl = files[o.origPdf]; delete o.origPdf;
             if (fl && fl.b64 && ASSETS) { try { o.origPdf = await storeFile(new Blob([unb64(fl.b64)], { type: 'application/pdf' }), fl.name || ''); } catch (e2) { /* ohne Original */ } }
           }
+          if (c === 'dokumente' && mode !== 'local' && o.fileId) {
+            var fd = files[o.fileId]; delete o.fileId;
+            if (fd && fd.b64 && ASSETS) { try { o.fileId = await storeFile(new Blob([unb64(fd.b64)], { type: fd.type || 'application/pdf' }), fd.name || ''); } catch (e3) { /* ohne Datei */ } }
+          }
           await persist(c, d.id, o); n[c]++;
         }
       }
       if (!DB) { saveLocal(); render(); }
-      msg.textContent = (n.rechnungen ? plural(n.rechnungen, 'Rechnung', 'Rechnungen') + ' übernommen' : n.km ? 'Keine neue Rechnung' : 'Keine neue Rechnung') +
-        (n.auftraege ? ', ' + plural(n.auftraege, 'Baustelle', 'Baustellen') + ' angelegt' : '') + (n.kunden ? ', ' + plural(n.kunden, 'Kunde', 'Kunden') + ' angelegt' : '') +
+      msg.textContent = (n.rechnungen ? plural(n.rechnungen, 'Rechnung', 'Rechnungen') + ' übernommen' : (n.auftraege || n.km || n.dsl || n.notizen || n.dokumente || n.upd) ? 'Übernommen' : 'Keine neue Rechnung') +
+        (n.auftraege ? ', ' + plural(n.auftraege, 'Baustelle', 'Baustellen') + ' angelegt' : '') + (n.kunden ? ', ' + plural(n.kunden, 'Kunde', 'Kunden') + ' angelegt' : '') + (n.dokumente ? ', ' + plural(n.dokumente, 'PDF', 'PDFs') + ' abgelegt' : '') + (n.notizen ? ', ' + plural(n.notizen, 'Notiz', 'Notizen') + ' angelegt' : '') +
         (n.upd ? ', ' + plural(n.upd, 'Zahlungsstand', 'Zahlungsstände') + ' aktualisiert' : '') + (n.km ? ', Fahrten bei ' + plural(n.km, 'Baustelle', 'Baustellen') + ' eingetragen (geschätzt)' : '') + (n.dsl ? ', Dieselpreis bei ' + plural(n.dsl, 'Baustelle', 'Baustellen') + ' eingetragen' : '') + (skip ? '. ' + plural(skip, 'Rechnung war', 'Rechnungen waren') + ' schon da' : '') + '.' + (n.rechnungen ? ' Nächste Rechnungsnummer: ' + nextReNr() + '.' : '');
-      toast(n.rechnungen ? plural(n.rechnungen, 'Rechnung', 'Rechnungen') + ' übernommen' : n.km || n.dsl ? 'Fahrten/Diesel eingetragen' : 'Nichts Neues');
+      toast(n.rechnungen ? plural(n.rechnungen, 'Rechnung', 'Rechnungen') + ' übernommen' : n.auftraege ? plural(n.auftraege, 'Baustelle', 'Baustellen') + ' angelegt' : n.km || n.dsl ? 'Fahrten/Diesel eingetragen' : 'Nichts Neues');
     } catch (e) { msg.textContent = e && e.code === 'bad' ? 'Das ist keine Datei von FFH Bau und Büro.' : unpackErr(e); }
   }
   async function syncLoad(f) {

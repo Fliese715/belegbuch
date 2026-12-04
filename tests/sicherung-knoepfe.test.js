@@ -22,6 +22,12 @@ const assert = (ok, msg) => { console.log((ok ? 'ok   ' : 'FALSCH ') + msg); if 
   fs.writeFileSync(tmp + '/r.json', JSON.stringify({ app: 'belegbuch', v: 1, data: { auftraege: [{ id: 'aM', kind: 'kunde', title: 'Meinke', party: 'Siccum', status: 'Beauftragt', amount: 1900, date: '2026-09-14' }] }, files: {} }));
   await page.setInputFiles('#anyFile', tmp + '/r.json'); await page.waitForFunction(() => /Baustelle angelegt/.test(document.querySelector('#reImportMsg').textContent));
   assert(!(await page.isVisible('#belegImportMsg')), 'Baustellen-Datei erkannt, alte Meldung weg');
+  // Lösch-Vorschlag von Claude: erst nach „Entfernen“
+  fs.writeFileSync(tmp + '/l.json', JSON.stringify({ app: 'belegbuch', v: 1, data: {}, files: {}, loeschen: [{ coll: 'auftraege', id: 'aM', grund: 'doppelt' }] }));
+  await page.setInputFiles('#anyFile', tmp + '/l.json'); await page.waitForSelector('#syncDel');
+  assert(/Claude schlägt vor, diesen Eintrag zu löschen \(doppelt\)/.test(await page.textContent('#syncAsk')), 'Lösch-Vorschlag wird angezeigt');
+  await page.click('#syncKeep'); await page.waitForFunction(() => /Löschen abgelehnt/.test(document.querySelector('#reImportMsg').textContent));
+  assert((await page.evaluate(() => JSON.parse(localStorage.getItem('belegbuch:auftraege')).length)) === 1, '„Behalten“: nichts gelöscht');
   // vollständige Sicherung -> Rückfrage
   fs.writeFileSync(tmp + '/s.json', JSON.stringify({ app: 'belegbuch', v: 1, exported: '2026-12-01T10:00:00Z', data: { settings: [{ id: 'firma', name: 'FFH' }], belege: [], auftraege: [] }, files: {} }));
   await page.setInputFiles('#anyFile', tmp + '/s.json'); await page.waitForSelector('#restoreAsk:not([hidden])');

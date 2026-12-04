@@ -113,5 +113,9 @@ const fields = p => p.evaluate(() => ['f-vendor', 'f-gross', 'f-date', 'f-vat', 
   assert(/\| 73,29 \| 2026-07-28 \|/.test(fa) && /Neu gelesen und geändert: .*Betrag/.test(await p.textContent('#photoBox')), '„Text aus dem Beleg lesen“ überschreibt abweichende Werte: ' + fa);
   await p.click('[data-act="ocr-again"]'); await p.waitForFunction(() => /überein/.test(document.querySelector('#photoBox').textContent));
   assert(true, 'nochmal lesen: „stimmt mit den Feldern überein“');
+  // STARK-Barrechnung: Datum steht unter „Rechnungs-Datum“, davor/danach „Auftrag … vom 22.10.“ und „Lieferdatum“
+  const STARK = `RAAB KARCHER\nAuftrags-Nr.: 3009489140 vom 22.10.2026 / Lieferschein-Nr.: 4201310299 Lieferdatum: 23.09.2026\n0201 NL Raab Karcher Stralsund\nSTARK Deutschland GmbH, Rostocker Chaussee 3, 18437 Stralsund\nBARRECHNUNG 7201063416\nKunden-Nr. Rechnungs-Datum\n9451633 04.12.2026\nGesamtbetrag: 637,14`;
+  p = await open(b, STARK); await p.setInputFiles('#photoFile', TMP + '/bon.png'); await p.waitForFunction(() => /Erkannt|nicht/.test(document.querySelector('#photoBox').textContent));
+  assert(await p.inputValue('#f-date') === '2026-12-04', 'STARK: Rechnungsdatum statt Auftrags-/Lieferdatum: ' + await p.inputValue('#f-date'));
   console.log('Fehler: ' + (p.errs.join('|') || 'keine')); await b.close();
 })();

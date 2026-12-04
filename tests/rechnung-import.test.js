@@ -15,7 +15,7 @@ const fs = require('fs'), os = require('os');
     auftraege: [{ id: 'a1', kind: 'kunde', title: 'Weltzin Mesekenhagen', party: 'Siccum Trocknungs GmbH', status: 'Bezahlt' }],
     rechnungen: [R('r1', '02. ' + y, 'Bezahlt'), R('r2', '15. ' + y, 'Gestellt')], belege: [{ id: 'x', vendor: 'nicht übernehmen' }] },
     files: { o1: { type: 'application/pdf', name: 'Rechnung 02.pdf', b64: Buffer.from('%PDF-1.4 Test').toString('base64') } } }));
-  await page.goto(APP + '#rechnungen'); await page.waitForSelector('label[for="reImport"]');
+  await page.goto(APP + '#rechnungen'); await page.waitForSelector('#reImport', { state: 'attached' });
   await page.setInputFiles('#reImport', tmp + '/re.json'); await page.waitForFunction(() => /übernommen/.test(document.querySelector('#reImportMsg').textContent));
   const m = await page.textContent('#reImportMsg');
   assert(/^2 Rechnungen übernommen, 1 Baustelle angelegt, 1 Kunde angelegt\. Nächste Rechnungsnummer: 16\. \d{4}\.$/.test(m), 'Meldung mit nächster Nummer im eigenen Format: ' + m);

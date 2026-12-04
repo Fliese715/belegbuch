@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#1747a6"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><style>:root{color-scheme:light;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}body{margin:0;font:14px system-ui,sans-serif}img{max-width:100%}[hidden]{display:none!important}</style></head><body><script>window.APP_BUILD = "04.12.2026 12:05";</script><!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#1747a6"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><style>:root{color-scheme:light;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}body{margin:0;font:14px system-ui,sans-serif}img{max-width:100%}[hidden]{display:none!important}</style></head><body><script>window.APP_BUILD = "04.12.2026 12:22";</script><!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <title>FFH Bau und Büro</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
@@ -304,6 +304,20 @@ input[type="text"], input[type="date"], select {
 .brow .bl2 .meta { flex: 1; }
 .paidat { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); flex-wrap: wrap; }
 .paidat input { min-height: 40px; }
+.menuload { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 12px; min-height: 48px; border: 1.5px dashed var(--accent); border-radius: 12px; color: var(--accent); font-weight: 600; cursor: pointer; background: var(--surface); }
+.bigacts { display: grid; gap: 10px; }
+.bigcard { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 10px; }
+.bigbtn { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 10px 12px; border-radius: 10px; border: 0; background: var(--accent); color: #fff; font: inherit; text-align: left; cursor: pointer; }
+.bigbtn.quiet { background: var(--surface-2); color: var(--ink); border: 1px solid var(--line); }
+.bigbtn .bi { font-size: 26px; line-height: 1; flex: none; width: 32px; text-align: center; }
+.bigbtn b { display: block; font-size: 17px; }
+.bigbtn small { display: block; font-size: 13px; opacity: .9; margin-top: 2px; }
+.bigbtn:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+.anymsg { margin: 8px 0 0; color: var(--ink); font-weight: 600; }
+#restoreBox { margin-top: 10px; display: grid; gap: 8px; }
+details.more { margin-top: 16px; border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; background: var(--surface); }
+details.more > summary { cursor: pointer; font-weight: 600; min-height: 40px; display: flex; align-items: center; }
+details.more .section-h { font-size: 15px; margin: 14px 0 6px; }
 .thumb.pdf { display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600; color: var(--muted); }
 .order { display: block; }
 .order .top1 { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
@@ -526,6 +540,7 @@ textarea { width: 100%; padding: 10px 12px; background: var(--surface); border: 
 
     <section id="v-menu">
       <nav class="mgrid" id="menuGrid" aria-label="Menü"></nav>
+      <label class="menuload" for="anyFile">📥 Datei von Claude laden</label>
     </section>
 
     <section id="v-erledigen" hidden>
@@ -558,27 +573,52 @@ textarea { width: 100%; padding: 10px 12px; background: var(--surface); border: 
     </section>
 
     <section id="v-sicherung" hidden>
-      <h2 class="section-h" id="backupH" style="margin-top:0">Sicherung</h2>
-      <div class="syncbox">
-        <p class="hint" id="backupInfo" style="margin:0"></p>
-        <div class="field" style="margin:0"><label for="pwNew">Passwort für Sicherungen und Abgleich-Datei (mindestens 8 Zeichen)</label><input type="password" id="pwNew" autocomplete="new-password"></div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn small" data-act="pw-set">Passwort setzen</button><button type="button" class="btn small danger" id="pwClear" data-act="pw-clear" hidden>Passwort entfernen</button></div>
-        <p class="hint" id="pwInfo" style="margin:0"></p>
-        <p class="hint" id="autoInfo" style="margin:0"></p>
-        <div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn small" id="dirPick" data-act="dir-pick" hidden>Sicherungsordner wählen</button><button type="button" class="btn small" id="dirAllow" data-act="dir-allow" hidden>Zugriff auf den Sicherungsordner erlauben</button></div>
-        <div class="field" id="snapWrap" style="margin:0" hidden><label for="snapSel">Automatisch gesicherte Stände auf diesem Gerät</label><select id="snapSel"></select><button type="button" class="btn small" data-act="snap-restore" style="margin-top:8px">Diesen Stand wiederherstellen</button></div>
-        <button type="button" class="btn" data-act="backup-save">Sicherung jetzt speichern</button>
+      <p class="hint" id="backupInfo" style="margin:0 0 10px"></p>
+      <div class="bigacts">
+        <div class="bigcard" id="bigSyncCard">
+          <button type="button" class="bigbtn" data-act="gh-sync" id="bigSync"><span class="bi">⇅</span><span><b>Jetzt abgleichen</b><small id="bigSyncInfo">Handy, Laptop und Claude-Dateien auf denselben Stand bringen</small></span></button>
+        </div>
+        <div class="bigcard">
+          <label class="bigbtn" for="anyFile"><span class="bi">📥</span><span><b>Datei von Claude laden</b><small>Jede Datei „ffh-….json“ aus dem Chat – Belege, Rechnungen, Baustellen, Korrekturen. Die App erkennt selbst, was drin ist.</small></span></label>
+          <input type="file" id="anyFile" accept=".json,application/json" hidden>
+          <input type="file" id="belegImport" accept=".json,application/json" hidden>
+          <input type="file" id="reImport" accept=".json,application/json" hidden>
+          <p class="hint anymsg" id="belegImportMsg" role="status" hidden></p>
+          <p class="hint anymsg" id="reImportMsg" role="status" hidden></p>
+          <p class="hint anymsg" id="anyMsg" role="status" hidden></p>
+        </div>
+        <div class="bigcard">
+          <button type="button" class="bigbtn" data-act="backup-share"><span class="bi">📤</span><span><b>Sicherung verschicken</b><small>Öffnet das Teilen-Menü: GMX an dich selbst, Drive oder WhatsApp. Für mich ziehst du die Datei einfach in den Chat.</small></span></button>
+          <p class="hint" id="backupMsg" style="margin:6px 0 0"></p>
+        </div>
+        <div class="bigcard">
+          <button type="button" class="bigbtn quiet" data-act="restore-open" id="restoreOpen"><span class="bi">↺</span><span><b>Sicherung zurückspielen</b><small>Nur wenn etwas verloren ging – ersetzt alle Daten in der App</small></span></button>
+          <div id="restoreBox" hidden>
         <div class="field" style="margin:0"><label for="backupFile">Sicherung wiederherstellen (ersetzt alle Daten in der App)</label><input type="file" id="backupFile"></div>
         <div id="restoreAsk" hidden>
           <p class="hint" id="restoreText" style="margin:0 0 8px"></p>
           <div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn danger armed" data-act="restore-yes">Ja, alles ersetzen</button><button type="button" class="btn" data-act="restore-no">Abbrechen</button></div>
         </div>
         <button type="button" class="btn small" id="restoreUndo" data-act="restore-undo" hidden>Wiederherstellung rückgängig machen</button>
-        <p class="hint" id="backupMsg" style="margin:0"></p>
+                  </div>
+        </div>
       </div>
-      <h2 class="section-h">App-Version</h2>
-      <div class="field" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span class="hint" id="appVer" style="flex:1 1 200px"></span><button type="button" class="btn small" data-act="app-update" id="appUpd">Nach neuer Version suchen</button></div>
-      <h2 class="section-h">Automatischer Abgleich (GitHub)</h2>
+      <details class="more" id="backupMore">
+        <summary>Weitere Einstellungen</summary>
+        <h3 class="section-h">Passwort</h3>
+        <div class="syncbox">
+        <div class="field" style="margin:0"><label for="pwNew">Passwort für Sicherungen und Abgleich-Datei (mindestens 8 Zeichen)</label><input type="password" id="pwNew" autocomplete="new-password"></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn small" data-act="pw-set">Passwort setzen</button><button type="button" class="btn small danger" id="pwClear" data-act="pw-clear" hidden>Passwort entfernen</button></div>
+        <p class="hint" id="pwInfo" style="margin:0"></p>
+        </div>
+        <h3 class="section-h">Automatische Sicherung auf diesem Gerät</h3>
+        <div class="syncbox">
+        <p class="hint" id="autoInfo" style="margin:0"></p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn small" id="dirPick" data-act="dir-pick" hidden>Sicherungsordner wählen</button><button type="button" class="btn small" id="dirAllow" data-act="dir-allow" hidden>Zugriff auf den Sicherungsordner erlauben</button></div>
+        <div class="field" id="snapWrap" style="margin:0" hidden><label for="snapSel">Automatisch gesicherte Stände auf diesem Gerät</label><select id="snapSel"></select><button type="button" class="btn small" data-act="snap-restore" style="margin-top:8px">Diesen Stand wiederherstellen</button></div>
+          <button type="button" class="btn small" data-act="backup-save">Sicherung als Datei speichern (ohne Teilen)</button>
+        </div>
+        <h3 class="section-h">Automatischer Abgleich (GitHub)</h3>
       <div id="ghBox">
         <div id="ghSetup">
           <p class="hint" style="margin:0 0 8px">Handy und Laptop gleichen dann von selbst ab – beim Öffnen und nach jeder Änderung. Deine Daten liegen in einem privaten Repo „ffh-daten“ in deinem GitHub-Konto, mit Passwort verschlüsselt. Von Claude vorbereitete Rechnungen und Belege kommen dort auch von selbst an.</p>
@@ -593,7 +633,7 @@ textarea { width: 100%; padding: 10px 12px; background: var(--surface); border: 
         </div>
         <p class="hint" id="ghMsg" role="status" style="margin:6px 0 0"></p>
       </div>
-      <h2 class="section-h">Abgleich zwischen Geräten</h2>
+        <h3 class="section-h">Abgleich per Datei (ohne GitHub)</h3>
       <div class="syncbox">
         <p class="hint" id="syncInfo" style="margin:0"></p>
         <button type="button" class="btn" data-act="sync-auto" id="syncAuto" hidden>Abgleichen (Datei einmal wählen, dann automatisch)</button>
@@ -601,6 +641,9 @@ textarea { width: 100%; padding: 10px 12px; background: var(--surface); border: 
         <button type="button" class="btn" data-act="sync-save">2. Abgleich-Datei speichern</button>
         <p class="hint" id="syncMsg" style="margin:0"></p>
       </div>
+      <h3 class="section-h">App-Version</h3>
+      <div class="field" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span class="hint" id="appVer" style="flex:1 1 200px"></span><button type="button" class="btn small" data-act="app-update" id="appUpd">Nach neuer Version suchen</button></div>
+      </details>
     </section>
 
     <section id="v-belege" hidden>
@@ -610,12 +653,6 @@ textarea { width: 100%; padding: 10px 12px; background: var(--surface); border: 
         <select id="fb-cat" aria-label="Kategorie"></select>
         <p class="hint wide" id="fb-note" hidden></p>
         <label class="check wide" id="fb-nophoto-wrap" hidden><input type="checkbox" id="fb-nophoto"> Nur Belege ohne Foto</label>
-      </div>
-      <div class="importbar">
-        <label class="btn" for="belegImport">Beleg-Datei von Claude laden</label>
-        <input type="file" id="belegImport" accept=".json,application/json" hidden>
-        <span class="hint">Für Dateien „ffh-beleg-….json“ aus dem Chat. Geladene Belege sind farbig markiert, bis du sie geprüft und gespeichert hast.</span>
-        <p class="hint" id="belegImportMsg" role="status" hidden></p>
       </div>
       <div class="listbar">
         <span class="sum" id="belegeSum"></span>
@@ -658,12 +695,6 @@ textarea { width: 100%; padding: 10px 12px; background: var(--surface); border: 
     </section>
     <section id="v-rechnungen" hidden>
       <div class="seg" role="group" aria-label="Rechnungen oder Angebote" style="margin-bottom:12px"><button type="button" data-act="tab" data-tab="rechnungen" aria-pressed="true"><b>Rechnungen</b></button><button type="button" data-act="tab" data-tab="angebote" aria-pressed="false"><b>Angebote</b></button></div>
-      <div class="importbar">
-        <label class="btn" for="reImport">Rechnungs-Datei von Claude laden</label>
-        <input type="file" id="reImport" accept=".json,application/json" hidden>
-        <span class="hint">Für Dateien „ffh-rechnungen-….json“ aus dem Chat: frühere Rechnungen mit Original-PDF.</span>
-        <p class="hint" id="reImportMsg" role="status" hidden></p>
-      </div>
       <div class="listbar">
         <label class="check"><input type="checkbox" id="re-open"> Nur offene</label>
         <span class="sum" id="rechnungenSum"></span>
@@ -982,6 +1013,9 @@ textarea { width: 100%; padding: 10px 12px; background: var(--surface); border: 
   }
   function renderGh(extra) {
     var el = $('#ghInfo'); if (!el) return; var c = ghCfg();
+    var bi = $('#bigSyncInfo'), bc = $('#bigSyncCard');
+    if (bc) bc.hidden = mode === 'db';
+    if (bi) bi.textContent = c && c.token ? (extra && /Gleicht/.test(extra) ? extra : 'Läuft automatisch beim Öffnen und nach jeder Änderung · zuletzt ' + (c.last || 'noch nie') + (c.err ? ' · ⚠ ' + c.err : '')) : 'Noch nicht verbunden – tippen zum Einrichten';
     if (mode === 'db') { $('#ghBox').innerHTML = '<p class="hint" style="margin:0">Der automatische Abgleich läuft in der installierten App (Handy, Laptop). Diese Version in Claude ist davon getrennt.</p>'; return; }
     $('#ghSetup').hidden = !!(c && c.token); $('#ghActive').hidden = !(c && c.token);
     if (c && c.token) el.textContent = 'Verbunden mit ' + c.owner + '/' + c.repo + (CRYPT ? ' (verschlüsselt)' : ' – Tipp: Passwort setzen, dann liegen die Daten dort verschlüsselt') + '. ' +
@@ -1732,6 +1766,7 @@ textarea { width: 100%; padding: 10px 12px; background: var(--surface); border: 
     el.textContent = 'Eine Sicherung ist eine Datei mit allen Daten der App. Bewahre sie außerhalb dieses Geräts auf. Letzte Sicherung hier: ' + (lb ? fstamp(lb) + (lastChange() > lb ? ' (seitdem geändert)' : ' (aktuell)') : 'noch nie') + '.';
     $('#restoreUndo').hidden = !lsGet('belegbuch:vorher');
     $('#restoreAsk').hidden = !pendingRestore;
+    if (pendingRestore || lsGet('belegbuch:vorher')) $('#restoreBox').hidden = false;
     $('#pwInfo').textContent = CRYPT ? 'Passwort ist gesetzt: Sicherungen und Abgleich-Datei werden verschlüsselt.' : 'Kein Passwort gesetzt: Sicherungen und Abgleich-Datei sind unverschlüsselt.';
     $('#pwClear').hidden = !CRYPT;
     var la = Number(lsGet('belegbuch:lastauto')) || 0, ld = Number(lsGet('belegbuch:lastdir')) || 0;
@@ -1747,6 +1782,39 @@ textarea { width: 100%; padding: 10px 12px; background: var(--surface); border: 
   function restoreAskText(file) {
     var d = file.data, n = function (c) { return Array.isArray(d[c]) ? d[c].length : 0; };
     $('#restoreText').textContent = 'Sicherung vom ' + (file.exported ? fstamp(Date.parse(file.exported)) : 'unbekannten Datum') + ': ' + n('belege') + ' Belege, ' + n('auftraege') + ' Aufträge, ' + n('angebote') + ' Angebote, ' + n('rechnungen') + ' Rechnungen' + (file.files ? ', ' + plural(Object.keys(file.files).length, 'Datei', 'Dateien') : '') + '. Alle Daten in der App werden durch diesen Stand ersetzt. Was danach eingegeben wurde, geht verloren.';
+  }
+  /** Sicherung über das Teilen-Menü des Handys verschicken (GMX, Drive, WhatsApp …); ohne Teilen-Menü wie „Speichern“. */
+  async function backupShare() {
+    var msg = $('#backupMsg'), name = 'ffh-bau-buero-sicherung-' + today() + '.json';
+    try {
+      msg.textContent = 'Sicherung wird erstellt …';
+      var file = new File([await packText(true)], name, { type: 'application/json' });
+      if (mode === 'local' && navigator.canShare && navigator.canShare({ files: [file] })) {
+        await navigator.share({ files: [file], title: 'Sicherung FFH Bau und Büro ' + fdate(today()), text: 'Sicherung FFH Bau und Büro vom ' + fdate(today()) });
+        markBackup(); msg.textContent = 'Sicherung verschickt (' + name + ').'; renderBackup(); return;
+      }
+      await backupSave(); 
+    } catch (e) { msg.textContent = e && e.name === 'AbortError' ? 'Nicht verschickt – Teilen abgebrochen.' : 'Verschicken ging nicht. Unter „Weitere Einstellungen“ kannst du die Sicherung als Datei speichern.'; }
+  }
+  /** Ein Knopf für alle Dateien aus dem Chat: erkennt Sicherung, Belege oder Rechnungen/Baustellen/Korrekturen. */
+  async function anyImport(f) {
+    if (!f) return;
+    setTab('sicherung');
+    var msg = $('#anyMsg'); ['#belegImportMsg', '#reImportMsg'].forEach(function (k) { $(k).hidden = true; $(k).textContent = ''; });
+    msg.hidden = false; msg.textContent = 'Lese „' + f.name + '“ …';
+    var file;
+    try { file = await unpack(await f.text()); } catch (e) { msg.textContent = e && e.code === 'bad' ? 'Das ist keine Datei von FFH Bau und Büro (oder von mir, Claude).' : unpackErr(e); return; }
+    var d = file.data || {};
+    if (Array.isArray(d.settings) && d.settings.length) {
+      // vollständige Sicherung → nur nach Rückfrage alles ersetzen
+      msg.textContent = 'Das ist eine vollständige Sicherung. Unten bestätigen, wenn sie alle Daten in der App ersetzen soll.';
+      $('#restoreBox').hidden = false; await restorePick(f); $('#restoreBox').scrollIntoView({ behavior: 'smooth', block: 'center' }); return;
+    }
+    var hasB = (d.belege || []).length, hasR = ['kunden', 'auftraege', 'rechnungen', 'dokumente', 'notizen'].some(function (c) { return (d[c] || []).length; });
+    if (!hasB && !hasR) { msg.textContent = 'In dieser Datei ist nichts, was die App übernehmen kann.'; return; }
+    msg.hidden = true;
+    if (hasB) await belegImport(f);
+    if (hasR) await reImport(f);
   }
   async function backupSave() {
     try { await saveFile('ffh-bau-buero-sicherung-' + today() + '.json', await packText(true), 'application/json'); markBackup(); $('#backupMsg').textContent = 'Sicherung gespeichert. Prüfe, dass die Datei im Download-Ordner liegt, und kopiere sie an einen zweiten Ort.'; toast('Sicherung gespeichert'); }
@@ -5536,7 +5604,9 @@ var XS = [20, 29, 120, 138, 154, 172, 190], top = y - 4;
       if (act === 'mail-copy') { mailCopy(a.dataset.k); return; }
       if (act === 'app-update') { appUpdate(a); return; }
       if (act === 'gh-connect') { ghConnectUi(); return; }
-      if (act === 'gh-sync') { ghSync(); return; }
+      if (act === 'gh-sync') { if (!ghOn()) { $('#backupMore').open = true; $('#ghBox').scrollIntoView({ behavior: 'smooth', block: 'start' }); var gt = $('#ghToken'); if (gt) gt.focus(); return; } ghSync(); return; }
+      if (act === 'restore-open') { var rb = $('#restoreBox'); rb.hidden = !rb.hidden; return; }
+      if (act === 'backup-share') { backupShare(); return; }
       if (act === 'gh-off') { if (!a.classList.contains('armed')) { a.classList.add('armed'); a.textContent = 'Wirklich trennen? (Daten bleiben)'; return; } ghSave(null); renderGh(); $('#ghMsg').textContent = 'Getrennt. Die Daten auf diesem Gerät und im Repo bleiben erhalten.'; return; }
       if (act === 'fb48-view') { var fb = fb48(); if (fb.fileId) openFile(fb.fileId, /pdf/.test(fb.type) ? 'pdf' : 'img', 'Freistellungsbescheinigung'); return; }
       if (act === 'note-pdf') { notePdf(a.dataset.id); return; }
@@ -5767,6 +5837,7 @@ var XS = [20, 29, 120, 138, 154, 172, 190], top = y - 4;
   document.addEventListener('change', function (e) { if (e.target && e.target.id === 'backupFile') { var bf = e.target.files && e.target.files[0]; restorePick(bf).then(function () { e.target.value = ''; }); } });
   document.addEventListener('input', function (e) { if (e.target && e.target.id === 'n-q') renderNotizen(); });
   document.addEventListener('change', function (e) { if (e.target && e.target.id === 's-fb48') { var ff = e.target.files && e.target.files[0]; fb48Pick(ff).then(function () { var el = $('#s-fb48'); if (el) el.value = ''; }); } });
+  document.addEventListener('change', function (e) { if (e.target && e.target.id === 'anyFile') { var af = e.target.files && e.target.files[0]; anyImport(af).then(function () { e.target.value = ''; }); } });
   document.addEventListener('change', function (e) { if (e.target && e.target.id === 'reImport') { var rf = e.target.files && e.target.files[0]; reImport(rf).then(function () { e.target.value = ''; }); } });
   document.addEventListener('change', function (e) { if (e.target && e.target.id === 'belegImport') { var bf = e.target.files && e.target.files[0]; belegImport(bf).then(function () { e.target.value = ''; }); } });
   document.addEventListener('change', function (e) { if (e.target && e.target.id === 'syncFile') { var f = e.target.files && e.target.files[0]; syncLoad(f).then(function () { e.target.value = ''; }); } });

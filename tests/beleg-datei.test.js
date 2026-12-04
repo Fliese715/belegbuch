@@ -11,8 +11,8 @@ const fs = require('fs'), os = require('os');
   const jpg = Buffer.from('/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAAA//EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AN//Z', 'base64');
   fs.writeFileSync(tmp + '/ffh-beleg.json', JSON.stringify({ app: 'belegbuch', v: 1, data: { belege: [{ id: 'stark1', date: '2026-11-30', vendor: 'STARK Deutschland', gross: 7.52, vat: 19, cat: 'Material', pay: 'Karte', note: 'Barrechnung 7201063380', photoId: 'f1', photoKind: 'img', _t: 1 }],
     auftraege: [{ id: 'x', kind: 'kunde', title: 'Darf nicht kommen', _t: 1 }] }, files: { f1: { type: 'image/jpeg', name: 'stark.jpg', b64: jpg.toString('base64') } } }));
-  await page.goto(APP + '#belege'); await page.waitForSelector('label[for="belegImport"]');
-  assert(await page.isVisible('label[for="belegImport"]'), 'Knopf „Beleg-Datei von Claude laden“ in Kosten & Fahrten');
+  await page.goto(APP + '#belege'); await page.waitForSelector('#belegImport', { state: 'attached' });
+  assert(await page.$('#belegImport'), 'Ladefeld für Belege vorhanden (Knopf „Datei von Claude laden“ in Datensicherung/Start)');
   await page.setInputFiles('#belegImport', tmp + '/ffh-beleg.json'); await page.waitForFunction(() => /Geladen/.test(document.querySelector('#belegImportMsg').textContent));
   assert(/Geladen: STARK Deutschland vom 30\.11\.2026 über 7,52/.test(await page.textContent('#belegImportMsg')), 'Meldung nennt den Beleg: ' + await page.textContent('#belegImportMsg'));
   assert(await page.isVisible('#belegeList .row.geladen .badge.info') && /prüfen/.test(await page.textContent('#belegeList .row.geladen')), 'Beleg farbig markiert „Geladen am … · bitte prüfen“');

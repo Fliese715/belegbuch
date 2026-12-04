@@ -32,7 +32,7 @@ const assert = (ok, msg) => { console.log((ok ? 'ok   ' : 'FALSCH ') + msg); if 
   await A.waitForFunction(() => /2 Stände/.test(document.querySelector('#autoInfo').textContent));
   s = await snaps(A); assert(s[1].enc && !s[1].plain, 'nach Passwort: neuer Stand ist verschlüsselt, kein Klartext');
   assert(/Passwort ist gesetzt/.test(await A.textContent('#pwInfo')), 'Status: Passwort gesetzt');
-  await nav(A, 'sicherung'); const [d] = await Promise.all([A.waitForEvent('download'), A.click('[data-act="backup-save"]')]); const file = TMP + '/sicherung-enc.json'; await d.saveAs(file);
+  await nav(A, 'sicherung'); const [d] = await Promise.all([A.waitForEvent('download'), A.evaluate(() => { document.getElementById('backupMore').open = true; }).then(() => A.click('[data-act="backup-save"]'))]); const file = TMP + '/sicherung-enc.json'; await d.saveAs(file);
   const raw = fs.readFileSync(file, 'utf8'); assert(/"enc":"AES-GCM"/.test(raw) && !raw.includes('Würth') && !raw.includes('belege'), 'Sicherungsdatei ist verschlüsselt (' + raw.length + ' Zeichen)');
   // 30-Minuten-Takt: ohne Änderung kein neuer Stand, mit Änderung nach 30 Minuten schon
   const tick = async () => { await A.evaluate(() => { localStorage.setItem('belegbuch:lastauto', String(Date.now() - 31 * 60000)); document.dispatchEvent(new Event('visibilitychange')); }); await A.waitForTimeout(700); };

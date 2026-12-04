@@ -23,7 +23,7 @@ async function nav(p, t) {
   await nav(page, 'erledigen'); await page.click('#todo [data-act="goto-backup"]'); assert(await page.$eval('#v-sicherung', x => !x.hidden), 'Hinweis „Sichern“ öffnet den Reiter Datensicherung');
   await nav(page, 'uebersicht');
   assert(/noch keine Sicherung/.test(await page.textContent('#todo')), 'Hinweis ohne Sicherung: ' + (await page.textContent('#todo')).slice(0, 60));
-  await nav(page, 'sicherung'); const [d] = await Promise.all([page.waitForEvent('download'), page.click('[data-act="backup-save"]')]);
+  await nav(page, 'sicherung'); const [d] = await Promise.all([page.waitForEvent('download'), page.evaluate(() => { document.getElementById('backupMore').open = true; }).then(() => page.click('[data-act="backup-save"]'))]);
   const file = TMP + '/sicherung.json'; await d.saveAs(file);
   assert(/^ffh-bau-buero-sicherung-\d{4}-\d{2}-\d{2}\.json$/.test(d.suggestedFilename()), 'Dateiname ' + d.suggestedFilename());
   assert(!/Sicherung/.test(await page.textContent('#todo')), 'Hinweis verschwindet nach dem Sichern');

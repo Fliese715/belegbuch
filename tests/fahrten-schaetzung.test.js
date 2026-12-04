@@ -15,7 +15,7 @@ const fs = require('fs'), os = require('os');
   await page.reload(); await page.waitForSelector('#backupInfo', { state: 'attached' });
   const row = (id, km, v) => ({ id, title: id, siteKm: km, visits: v, kmNote: 'Schätzung Test', nurKm: true });
   fs.writeFileSync(tmp + '/f.json', JSON.stringify({ app: 'belegbuch', v: 1, data: { auftraege: [row('a1', 45.6, 7), row('a2', 99, 9), row('a9', 10, 2)] }, files: {} }));
-  await page.goto(APP + '#rechnungen'); await page.waitForSelector('label[for="reImport"]');
+  await page.goto(APP + '#rechnungen'); await page.waitForSelector('#reImport', { state: 'attached' });
   await page.setInputFiles('#reImport', tmp + '/f.json'); await page.waitForFunction(() => /Fahrten/.test(document.querySelector('#reImportMsg').textContent));
   assert(/Fahrten bei 1 Baustelle eingetragen \(geschätzt\)/.test(await page.textContent('#reImportMsg')), 'Meldung: ' + await page.textContent('#reImportMsg'));
   const A = await page.evaluate(() => JSON.parse(localStorage.getItem('belegbuch:auftraege')));
@@ -33,7 +33,7 @@ const fs = require('fs'), os = require('os');
   // zweite Datei: Dieselpreis je Baustelle nachtragen (Fahrten bleiben)
   fs.writeFileSync(tmp + '/d.json', JSON.stringify({ app: 'belegbuch', v: 1, data: { auftraege: [{ id: 'a1', nurKm: true, siteKm: 1, visits: 1, diesel: 2.16, dieselNote: 'ADAC Juli/August' }] }, files: {} }));
   await page.click('[data-act="cancel"]').catch(() => {});
-  await page.goto(APP + '#rechnungen'); await page.waitForSelector('label[for="reImport"]');
+  await page.goto(APP + '#rechnungen'); await page.waitForSelector('#reImport', { state: 'attached' });
   await page.setInputFiles('#reImport', tmp + '/d.json'); await page.waitForFunction(() => /Dieselpreis bei 1 Baustelle/.test(document.querySelector('#reImportMsg').textContent));
   const b1 = await page.evaluate(() => JSON.parse(localStorage.getItem('belegbuch:auftraege')).find(a => a.id === 'a1'));
   assert(b1.diesel === 2.16 && b1.siteKm === 45.6 && b1.visits === 7, 'Dieselpreis nachgetragen, Fahrten unverändert');

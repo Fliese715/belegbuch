@@ -152,6 +152,7 @@ App öffnen: https://fliese715.github.io/belegbuch/
 - **Rechnungen „Nur offene“:** Haken blendet bezahlte und stornierte aus (Entwürfe und gestellte bleiben); das Gerät merkt sich die Wahl.
 - **Edelstahlschienen im Aufmaß:** Quadec, Rondec, Jolly, Schiene, Reno, Dilex (lfm) und Quadec-/Rondec-Außenecken, -Innenecken, -Endkappen, Jolly-Ecken (Stk); Preisliste, Angebot/Rechnung und Materialbedarf (Stangen à 2,50 m).
 - **Prüfung 04.12.:** Auftragswert = alle Rechnungen der Baustelle; Baustelle erst „Bezahlt“, wenn alle Rechnungen bezahlt sind; Zahlungseingang mit Datum; Lieferantenrechnungen mit „Bezahlt am“ (Jahr/Vorsteuer nach Zahlungstag), Erinnerungen an offene Lieferantenrechnungen und bald fällige Bestellungen.
+- **Datensicherung neu (04.12.):** vier große Knöpfe – Jetzt abgleichen (GitHub), Datei von Claude laden (erkennt Belege, Rechnungen/Baustellen/Korrekturen und vollständige Sicherungen), Sicherung verschicken (Teilen-Menü), Sicherung zurückspielen; Rest unter „Weitere Einstellungen“. Derselbe Lade-Knopf auf der Startseite; die Einzelknöpfe in Belege/Rechnungen entfallen.
   (Feld `geladen`), bis sie gespeichert werden; Hinweis in „Termine & Erledigen“; kein Doppel bei gleicher ID.
 - **Aufmaß → Rechnung:** Knopf „In Rechnung übernehmen“ im Aufmaß: offener Rechnungsentwurf bekommt die Mengen,
   sonst neue Rechnung (Preise aus dem Angebot der Baustelle, sonst Preisliste).

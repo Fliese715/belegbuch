@@ -13,7 +13,7 @@ const fs = require('fs'), os = require('os');
     notizen: [{ id: 'nM', text: 'Aufgaben laut Bestellung\n- 11 m² verlegen', date: y + '-12-03', auftragId: 'aM', refColl: '', refId: '' }],
     dokumente: [{ id: 'dM', name: 'Bestellung 26607729.pdf', date: y + '-09-14', note: '', fileId: 'fB', auftragId: 'aM' }] },
     files: { fB: { type: 'application/pdf', name: 'Bestellung.pdf', b64: Buffer.from('%PDF-1.4 Test').toString('base64') } } }));
-  await page.goto(APP + '#rechnungen'); await page.waitForSelector('label[for="reImport"]');
+  await page.goto(APP + '#rechnungen'); await page.waitForSelector('#reImport', { state: 'attached' });
   await page.setInputFiles('#reImport', tmp + '/b.json'); await page.waitForFunction(() => /angelegt/.test(document.querySelector('#reImportMsg').textContent));
   const m = await page.textContent('#reImportMsg');
   assert(/^Übernommen, 1 Baustelle angelegt, 1 PDF abgelegt, 1 Notiz angelegt\.$/.test(m), 'Meldung: ' + m);
@@ -28,7 +28,7 @@ const fs = require('fs'), os = require('os');
   // zweite Fassung: Materialliste nachtragen, unveränderte Notiz ersetzen
   const o = JSON.parse(fs.readFileSync(tmp + '/b.json')); o.data.auftraege[0].material = [{ t: 'Dichtband', q: '14,70', u: 'm', n: '', ok: false }];
   o.data.notizen[0].alterText = o.data.notizen[0].text; o.data.notizen[0].text = 'Aufgaben neu'; fs.writeFileSync(tmp + '/b2.json', JSON.stringify(o));
-  await page.goto(APP + '#rechnungen'); await page.waitForSelector('label[for="reImport"]');
+  await page.goto(APP + '#rechnungen'); await page.waitForSelector('#reImport', { state: 'attached' });
   await page.setInputFiles('#reImport', tmp + '/b2.json'); await page.waitForFunction(() => /Materialliste/.test(document.querySelector('#reImportMsg').textContent));
   const m2 = await page.textContent('#reImportMsg');
   assert(/Materialliste bei 1 Baustelle eingetragen, 1 Notiz aktualisiert/.test(m2), 'Meldung 2: ' + m2);
@@ -38,7 +38,7 @@ const fs = require('fs'), os = require('os');
   r3.aendern = { amount: 1900 }; r3.wenn = { amount: 2200 }; r3.materialOhne = ['Dichtband']; r3.materialDazu = [{ t: 'Fliesenkleber', q: '2', u: '×', n: '25 kg Sack', ok: false }];
   await page.evaluate(() => { const A = JSON.parse(localStorage.getItem('belegbuch:auftraege')); A[0].material[0].ok = true; A[0].material.push({ t: 'Silikon', q: '1', u: '×', n: '', ok: true }); localStorage.setItem('belegbuch:auftraege', JSON.stringify(A)); });
   fs.writeFileSync(tmp + '/b3.json', JSON.stringify(o3));
-  await page.reload(); await page.waitForSelector('label[for="reImport"]');
+  await page.reload(); await page.waitForSelector('#reImport', { state: 'attached' });
   await page.setInputFiles('#reImport', tmp + '/b3.json'); await page.waitForFunction(() => /geändert/.test(document.querySelector('#reImportMsg').textContent));
   const a3 = await page.evaluate(() => JSON.parse(localStorage.getItem('belegbuch:auftraege'))[0]);
   assert(a3.amount === 1900 && a3.material.map(m => m.t + (m.ok ? '✓' : '')).join(',') === 'Silikon✓,Fliesenkleber' && !a3.aendern, 'Änderung: Preis, Material raus/dazu, Abgehaktes bleibt: ' + JSON.stringify(a3.material));

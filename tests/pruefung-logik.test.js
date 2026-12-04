@@ -23,7 +23,7 @@ const days = n => { const d = new Date(); d.setDate(d.getDate() + n); return d.t
   await page.reload(); await page.waitForSelector('#backupInfo', { state: 'attached' });
   // Erinnerungen
   const todo = await page.textContent('#todo');
-  assert(/1 Lieferantenrechnung ohne Zahlungsdatum/.test(todo), 'Erledigen: Lieferantenrechnung ohne Zahlungsdatum');
+  assert(/Rechnung Würth · 73,29\s€ vom .* Überweisung bezahlt\?/.test(todo), 'Erledigen: Überweisung ohne Zahlungsdatum, je Beleg eine Zeile');
   assert(/Zahlung an Würth \(Fliesenkleber, 762,48\s€\) fällig am/.test(todo), 'Erledigen: Zahlung an Lieferant bald fällig');
   // Rechnung 08 bezahlt (mit Datum), 09 noch offen -> Baustelle bleibt „Berechnet“
   const openRe = async nr => { await page.goto(APP + '#rechnungen'); await page.reload(); await page.click('#rechnungenList article:has-text("' + nr + '")'); await page.waitForSelector('[data-act="re-paid"]'); };
@@ -51,5 +51,13 @@ const days = n => { const d = new Date(); d.setDate(d.getDate() + n); return d.t
   assert(w.paidAt === days(-1) && !/Zahlung offen/.test(await page.textContent('#belegeList')), 'Zahlungsdatum gespeichert, Markierung weg');
   await page.click('#belegeList article .vendor'); await page.waitForSelector('#f-pay'); await page.selectOption('#f-pay', 'Karte');
   assert(await page.isHidden('#paidAtWrap'), 'bei Kartenzahlung kein „Bezahlt am“');
+  // Haken in Erledigen: geladener Beleg „geprüft“, Überweisung „bezahlt“ – Hinweis verschwindet ohne Formular
+  await page.evaluate(() => { const B = JSON.parse(localStorage.getItem('belegbuch:belege')); B.push({ id: 'g1', date: '2026-12-01', vendor: 'STARK', gross: 66.22, vat: 19, cat: 'Material', pay: 'Karte', photoId: 'y', geladen: '2026-12-04' }, { id: 'u1', date: '2026-06-01', vendor: 'nordikat', gross: 293.34, vat: 19, cat: 'Fahrzeug', pay: 'Überweisung', photoId: 'z' }, { id: 'l1', date: '2026-12-02', vendor: 'GMX', gross: 23.94, vat: 19, cat: 'Telefon', pay: 'Lastschrift', photoId: 'q' }); localStorage.setItem('belegbuch:belege', JSON.stringify(B)); });
+  await page.goto(APP); await page.reload(); await page.waitForSelector('.mtile'); await page.click('.mtile[data-tab="erledigen"]');
+  const t2 = await page.textContent('#todo');
+  assert(!/GMX/.test(t2), 'Lastschrift gilt als bezahlt – kein Hinweis');
+  await page.click('#todo [data-act="beleg-ok"][data-id="g1"]'); await page.click('#todo [data-act="beleg-paid"][data-id="u1"]'); await page.waitForTimeout(300);
+  const t3 = await page.textContent('#todo'), B3 = await page.evaluate(() => JSON.parse(localStorage.getItem('belegbuch:belege')));
+  assert(!/STARK/.test(t3) && !/nordikat/.test(t3) && !B3.find(x => x.id === 'g1').geladen && B3.find(x => x.id === 'u1').paidAt === new Date().toISOString().slice(0, 10), 'Haken „geprüft“ und „bezahlt“ lassen die Hinweise verschwinden');
   console.log('Fehler:', errs.join('|') || 'keine'); await b.close();
 })();

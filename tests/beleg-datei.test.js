@@ -21,9 +21,9 @@ const fs = require('fs'), os = require('os');
   await page.setInputFiles('#belegImport', tmp + '/ffh-beleg.json'); await page.waitForFunction(() => /Schon vorhanden/.test(document.querySelector('#belegImportMsg').textContent));
   assert(await page.$$eval('#belegeList .row', r => r.length) === 1, 'zweimal laden: kein doppelter Beleg');
   await page.goto(APP + '#erledigen'); await page.waitForTimeout(300);
-  assert(/1 geladener Beleg noch nicht geprüft/.test(await page.textContent('#v-erledigen')), '„Termine & Erledigen“ erinnert ans Prüfen');
+  assert(/Geladener Beleg .* mit Foto vergleichen/.test(await page.textContent('#v-erledigen')) && await page.$('#todo [data-act="beleg-ok"]'), '„Termine & Erledigen“ erinnert ans Prüfen, mit Haken „geprüft“');
   await page.goto(APP + '#belege'); await page.click('#belegeList .row .main'); await page.waitForSelector('.geladen-note');
-  await page.click('[data-act="save"]'); await page.waitForTimeout(300);
+  await page.click('[data-act="ok-save"]'); await page.waitForTimeout(300);
   assert(!(await page.$('#belegeList .row.geladen')), 'nach dem Speichern ist der Beleg geprüft (keine Markierung)');
   // besseres Foto nachreichen: ersetzt nur das alte Foto aus dem Chat
   const F = JSON.parse(fs.readFileSync(tmp + '/ffh-beleg.json', 'utf8')); const r0 = F.data.belege[0], old = r0.photoId;

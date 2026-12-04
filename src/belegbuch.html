@@ -240,6 +240,11 @@ canvas.sig { display: block; width: 100%; max-width: 420px; height: 130px; backg
 .calrow { display: flex; flex-wrap: wrap; gap: 8px; }
 .calrow a.btn { text-decoration: none; display: inline-flex; align-items: center; }
 .todo button { display: flex; align-items: center; justify-content: space-between; gap: 12px; text-align: left; min-height: 48px; padding: 10px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; cursor: pointer; }
+.row-inline { display: flex; gap: 6px; align-items: center; }
+.row-inline input { flex: 1; min-width: 0; }
+.todorow { display: flex; gap: 6px; align-items: stretch; }
+.todorow > button:first-child { flex: 1; min-width: 0; }
+.todo button.tick { flex: none; justify-content: center; font-weight: 600; color: var(--good); border-color: var(--good); white-space: nowrap; }
 .todo .ok { padding: 12px 14px; background: var(--good-soft); color: var(--good); border-radius: 10px; }
 .bars { display: flex; flex-direction: column; gap: 10px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
 .bar-row { display: grid; grid-template-columns: minmax(0, 9.5em) 1fr auto; gap: 10px; align-items: center; font-size: 14px; }
@@ -789,7 +794,7 @@ textarea { width: 100%; padding: 10px 12px; background: var(--surface); border: 
   function payLater(b) { return b && (b.pay === 'Überweisung' || b.pay === 'Lastschrift'); }
   /** Für Steuerjahr und Vorsteuer zählt der Tag der Zahlung (Abflussprinzip); ohne Angabe das Belegdatum. */
   function payDate(b) { return payLater(b) && b.paidAt ? b.paidAt : b.date; }
-  function belegOffen(b) { return payLater(b) && !b.paidAt; }
+  function belegOffen(b) { return b && b.pay === 'Überweisung' && !b.paidAt; }
   var VATS = [19, 7, 0];
   var STAT = { kunde: ['Anfrage', 'Angebot', 'Beauftragt', 'In Arbeit', 'Abgenommen', 'Berechnet', 'Bezahlt'], lieferant: ['Bestellt', 'Geliefert', 'Bezahlt'] };
   var KIND = { kunde: 'Baustelle', lieferant: 'Materialbestellung' };
@@ -2158,10 +2163,13 @@ textarea { width: 100%; padding: 10px 12px; background: var(--surface); border: 
     // Äußerst wichtig: ab 90 Tagen vor Ablauf ganz oben, rot (ohne gültige Bescheinigung müssen Auftraggeber 15 % einbehalten)
     if (fbs.fileId && fbs.until && fbs.until <= addDays(today(), 90)) todo = '<button type="button" class="vip" data-act="settings"><span><b>⚠ ÄUSSERST WICHTIG:</b> Freistellungsbescheinigung § 48b ' + (fbs.until < today() ? '<b>abgelaufen</b> am ' : 'läuft ab am ') + fdate(fbs.until) + ' – jetzt neue beim Finanzamt beantragen (ELSTER „Sonstige Nachricht“, E-Mail oder Brief)</span><span class="badge bad">Äußerst wichtig</span></button>' + todo;
     var gel = state.data.belege.filter(function (b) { return b.geladen; }).length, bo = state.data.belege.filter(belegOffen).length;
-    if (bo) todo += '<button type="button" data-act="beleg-offen"><span>' + (bo === 1 ? '1 Lieferantenrechnung' : bo + ' Lieferantenrechnungen') + ' ohne Zahlungsdatum – bezahlt?</span><span class="badge warn">Prüfen</span></button>';
+    // je Beleg eine Zeile: antippen = öffnen, Haken = erledigt (ohne Formular)
+    var tickRow = function (b, txt, act, lab) { return '<div class="todorow"><button type="button" data-act="open-beleg" data-id="' + esc(b.id) + '"><span>' + txt + '</span></button><button type="button" class="tick" data-act="' + act + '" data-id="' + esc(b.id) + '" aria-label="' + esc(lab + ': ' + b.vendor) + '">✓ ' + lab + '</button></div>'; };
+    state.data.belege.filter(belegOffen).sort(function (x, y) { return x.date < y.date ? -1 : 1; }).forEach(function (b) { todo += tickRow(b, 'Rechnung ' + esc(b.vendor) + ' · ' + money(b.gross) + ' vom ' + fdate(b.date) + ' – Überweisung bezahlt?', 'beleg-paid', 'bezahlt'); });
+    state.data.belege.filter(function (b) { return b.geladen; }).forEach(function (b) { todo += tickRow(b, 'Geladener Beleg ' + esc(b.vendor) + ' · ' + money(b.gross) + ' vom ' + fdate(b.date) + ' – mit Foto vergleichen', 'beleg-ok', 'geprüft'); });
     var soon = state.data.auftraege.filter(function (a) { return a.kind === 'lieferant' && a.status !== 'Bezahlt' && a.due && a.due >= today() && a.due <= addDays(today(), 7); });
     soon.forEach(function (a) { todo += '<button type="button" data-act="open-auftrag" data-id="' + esc(a.id) + '"><span>Zahlung an ' + esc(a.party || 'Lieferant') + ' (' + esc(a.title) + ', ' + money(Number(a.amount) || 0) + ') fällig am ' + fdate(a.due) + '</span><span class="badge warn">Ansehen</span></button>'; });
-    if (gel) todo += '<button type="button" data-act="tab" data-tab="belege"><span>' + (gel === 1 ? '1 geladener Beleg' : gel + ' geladene Belege') + ' noch nicht geprüft</span><span class="badge info">Prüfen</span></button>';
+
     if (bd) todo += '<button type="button" data-act="goto-backup"><span>' + esc(bd) + '</span><span class="badge warn">Sichern</span></button>';
     if (late.length) todo += '<button type="button" data-act="goto-late"><span>' + late.length + (late.length === 1 ? ' Auftrag ist überfällig' : ' Aufträge sind überfällig') + '</span><span class="badge bad">Ansehen</span></button>';
     var toBill = A.filter(function (a) { return a.kind === 'kunde' && a.status === 'Abgenommen'; });
@@ -3500,7 +3508,7 @@ textarea { width: 100%; padding: 10px 12px; background: var(--surface); border: 
     var v = b || { date: today(), vendor: '', gross: '', vat: 19, cat: CATS[0], pay: PAYS[0], orderId: '', note: '' };
     showSheet(
       '<h2 id="sheetTitle">' + (b ? 'Beleg bearbeiten' : 'Neuer Beleg') + '</h2>' +
-      (b && b.geladen ? '<p class="geladen-note">Aus einer Beleg-Datei geladen am ' + fdate(b.geladen) + '. Bitte mit dem Foto vergleichen und speichern – dann ist er geprüft.</p>' : '') +
+      (b && b.geladen ? '<div class="geladen-note">Aus einer Beleg-Datei geladen am ' + fdate(b.geladen) + '. Mit dem Foto vergleichen, dann: <button type="submit" form="form" class="btn small primary" data-act="ok-save">✓ Geprüft – speichern</button></div>' : '') +
       '<form id="form" novalidate>' +
       '<div class="field photofirst"><span class="lbl">Beleg-Foto</span><div id="photoBox"></div></div>' +
       '<div class="grid2"><div class="field"><label for="f-date">Datum</label><input id="f-date" type="date" value="' + esc(v.date) + '"></div>' +
@@ -3509,7 +3517,7 @@ textarea { width: 100%; padding: 10px 12px; background: var(--surface); border: 
       '<div class="grid2 stack"><div class="field"><label for="f-vat">MwSt-Satz</label><select id="f-vat">' + options(VATS, v.vat, function (r) { return r + ' %'; }) + '</select></div>' +
       '<div class="field"><label for="f-cat">Kategorie</label><select id="f-cat">' + options(withCur(CATS, v.cat), v.cat) + '</select></div></div>' +
       '<div class="grid2 stack"><div class="field"><label for="f-pay">Bezahlt mit</label><select id="f-pay">' + options(withCur(PAYS, v.pay), v.pay) + '</select></div>' +
-      '<div class="field" id="paidAtWrap"' + (payLater(v) ? '' : ' hidden') + '><label for="f-paidat">Bezahlt am (leer = noch offen)</label><input id="f-paidat" type="date" value="' + esc(v.paidAt || '') + '"></div></div><div class="grid2 stack">' +
+      '<div class="field" id="paidAtWrap"' + (payLater(v) ? '' : ' hidden') + '><label for="f-paidat">Bezahlt am (leer = noch offen)</label><div class="row-inline"><input id="f-paidat" type="date" value="' + esc(v.paidAt || '') + '"><button type="button" class="btn small" data-act="paid-today">Heute</button></div></div></div><div class="grid2 stack">' +
       '<div class="field"><label for="f-order">Baustelle</label><select id="f-order"><option value="">Keine (allgemeine Kosten)</option>' + orders.map(function (a) { return '<option value="' + esc(a.id) + '"' + (a.id === v.orderId ? ' selected' : '') + '>' + esc(a.title) + (a.party ? ' – ' + esc(a.party) : '') + '</option>'; }).join('') + '</select></div></div>' +
       '<div class="field trip"><span class="lbl">Fahrt zum Einkauf (optional)</span><div class="field"><label for="f-vaddr">Adresse des Lieferanten (laut Beleg)</label><input id="f-vaddr" type="text" autocomplete="off" placeholder="z. B. Gruenhufer Bogen 13-17, 18437 Stralsund" value="' + esc(v.vaddr || '') + '"></div><div class="grid2 stack"><div class="field"><label for="f-place">Einkaufsort</label><input id="f-place" type="text" autocomplete="off" placeholder="leer lassen: wird aus dem Lieferanten abgeleitet" value="' + esc(v.place || '') + '"></div>' +
       '<div class="field"><label for="f-km">Gefahrene km gesamt</label><input id="f-km" type="text" inputmode="decimal" autocomplete="off" placeholder="z. B. 24" value="' + (v.km ? String(v.km).replace('.', ',') : '') + '"></div></div>' +
@@ -5799,6 +5807,10 @@ var XS = [20, 29, 120, 138, 154, 172, 190], top = y - 4;
       else if (act === 'goto-kunden') { state.fa = { kind: 'kunde', open: true }; setTab('auftraege'); }
       else if (act === 'goto-late') { state.fa = { kind: 'all', open: true }; setTab('auftraege'); }
       else if (act === 'open-auftrag') openAuftrag(a.dataset.id);
+      else if (act === 'open-beleg') openBeleg(a.dataset.id);
+      else if (act === 'paid-today') { var pt = $('#f-paidat'); if (pt) pt.value = today(); }
+      else if (act === 'beleg-ok') { patch('belege', a.dataset.id, { geladen: DB ? null : undefined }).then(function () { toast('Als geprüft markiert'); }); }
+      else if (act === 'beleg-paid') { var bp0 = state.data.belege.find(function (x) { return x.id === a.dataset.id; }); if (bp0) patch('belege', bp0.id, { paidAt: today() < bp0.date ? bp0.date : today() }).then(function () { toast('Als bezahlt markiert – genaues Datum kannst du im Beleg ändern'); }); }
       else if (act === 'beleg-offen') { var bo1 = state.data.belege.filter(belegOffen).sort(function (x, y) { return x.date < y.date ? -1 : 1; })[0]; if (bo1) openBeleg(bo1.id); }
       return;
     }

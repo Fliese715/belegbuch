@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#1747a6"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><style>:root{color-scheme:light;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}body{margin:0;font:14px system-ui,sans-serif}img{max-width:100%}[hidden]{display:none!important}</style></head><body><script>window.APP_BUILD = "04.12.2026 11:52";</script><!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#1747a6"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><style>:root{color-scheme:light;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}body{margin:0;font:14px system-ui,sans-serif}img{max-width:100%}[hidden]{display:none!important}</style></head><body><script>window.APP_BUILD = "04.12.2026 12:05";</script><!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <title>FFH Bau und Büro</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
@@ -3557,6 +3557,7 @@ textarea { width: 100%; padding: 10px 12px; background: var(--surface); border: 
     var prevK = draft.coll === 'kunden' && draft.id ? Object.assign({}, state.data.kunden.find(function (x) { return x.id === draft.id; }) || {}) : null;
     try {
       await persist(draft.coll, draft.id, obj);
+      if (draft.coll === 'auftraege' && draft.id) await angFromStatus(draft.id, obj.status);
       if (prevK && prevK.name) await kundePropagate(prevK, obj);
       if (draft.coll === 'auftraege' && draft.droppedPhotos) { for (var dp = 0; dp < draft.droppedPhotos.length; dp++) await dropAsset(draft.droppedPhotos[dp]); }
       if (draft.coll === 'auftraege' && obj.kind === 'kunde' && obj.party && !kundeByName(obj.party)) {
@@ -3721,6 +3722,13 @@ textarea { width: 100%; padding: 10px 12px; background: var(--surface); border: 
   }
   var FIRMA_FIELDS = [['name', 'Firma / Name'], ['owner', 'Inhaber'], ['street', 'Straße und Nr.'], ['city', 'PLZ und Ort'], ['phone', 'Telefon'], ['email', 'E-Mail'], ['taxid', 'Steuernummer oder USt-IdNr.'], ['home', 'Ausgangsort für Fahrten (z. B. Zarrendorf)'], ['iban', 'IBAN'], ['bank', 'Bank']];
   var ANG_STAT = ['Entwurf', 'Versendet', 'Angenommen', 'Abgelehnt'];
+  /** Baustelle ist beauftragt (oder weiter): ein einzelnes offenes Angebot dazu gilt als angenommen – sonst widersprechen sich Baustelle und Angebot. */
+  async function angFromStatus(aid, st) {
+    if (STAT.kunde.indexOf(st) < STAT.kunde.indexOf('Beauftragt')) return;
+    var open = state.data.angebote.filter(function (x) { return x.auftragId === aid && (x.status === 'Entwurf' || x.status === 'Versendet'); });
+    var done = state.data.angebote.some(function (x) { return x.auftragId === aid && x.status === 'Angenommen'; });
+    if (open.length === 1 && !done) { try { await patch('angebote', open[0].id, { status: 'Angenommen' }); } catch (e) { /* bleibt */ } }
+  }
   var DEF_INTRO = 'Guten Tag,\n\nvielen Dank für Ihre Anfrage. Gerne biete ich Ihnen die folgenden Leistungen an:';
   var DEF_OUTRO = 'Zahlungsziel: 14 Tage netto ab Rechnungsdatum. Abgerechnet wird nach tatsächlichem Aufmaß. Fliesen und sonstiges Material sind nur enthalten, wenn sie oben aufgeführt sind.\n\nMit freundlichen Grüßen';
   var AM = { boden: ['Boden', 'm²'], wand: ['Wand', 'm²'], sockel: ['Sockel', 'lfm'], silikon: ['Silikonfuge', 'lfm'] };
@@ -5818,7 +5826,7 @@ var XS = [20, 29, 120, 138, 154, 172, 190], top = y - 4;
       } catch (err) { toast('Status ließ sich nicht ändern'); render(); }
     }
     else if (t.dataset && t.dataset.status) {
-      try { await patch('auftraege', t.dataset.status, { status: t.value }); toast('Status: ' + t.value); }
+      try { await patch('auftraege', t.dataset.status, { status: t.value }); await angFromStatus(t.dataset.status, t.value); toast('Status: ' + t.value); }
       catch (err) { toast('Status ließ sich nicht ändern'); render(); }
     }
   });

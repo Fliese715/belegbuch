@@ -1817,7 +1817,7 @@ textarea { width: 100%; padding: 10px 12px; background: var(--surface); border: 
       msg.textContent = 'Das ist eine vollständige Sicherung. Unten bestätigen, wenn sie alle Daten in der App ersetzen soll.';
       $('#restoreBox').hidden = false; await restorePick(f); $('#restoreBox').scrollIntoView({ behavior: 'smooth', block: 'center' }); return;
     }
-    var hasB = (d.belege || []).length, hasR = (file.loeschen || []).length || ['kunden', 'auftraege', 'rechnungen', 'dokumente', 'notizen'].some(function (c) { return (d[c] || []).length; });
+    var hasB = (d.belege || []).length, hasR = (file.loeschen || []).length || ['kunden', 'auftraege', 'rechnungen', 'dokumente', 'notizen', 'termine'].some(function (c) { return (d[c] || []).length; });
     if (!hasB && !hasR) { msg.textContent = 'In dieser Datei ist nichts, was die App übernehmen kann.'; return; }
     msg.hidden = true;
     if (hasB) await belegImport(f);
@@ -1999,7 +1999,7 @@ textarea { width: 100%; padding: 10px 12px; background: var(--surface); border: 
       var used = {}; (D.rechnungen || []).forEach(function (r) { if (r.origPdf) used[r.origPdf] = 1; }); (D.dokumente || []).forEach(function (r) { if (r.fileId) used[r.fileId] = 1; });
       var fx = {}; Object.keys(files).forEach(function (k) { if (used[k]) fx[k] = files[k]; });
       if (mode === 'local' && Object.keys(fx).length) await importFiles(fx);
-      var cols = ['kunden', 'auftraege', 'rechnungen', 'dokumente', 'notizen']; n.dokumente = 0; n.notizen = 0;
+      var cols = ['kunden', 'auftraege', 'rechnungen', 'dokumente', 'notizen', 'termine']; n.dokumente = 0; n.notizen = 0; n.termine = 0;
       for (var ci = 0; ci < cols.length; ci++) {
         var c = cols[ci], rows = D[c] || [];
         for (var i = 0; i < rows.length; i++) {
@@ -2947,7 +2947,12 @@ textarea { width: 100%; padding: 10px 12px; background: var(--surface); border: 
   /** Baustellen, die man einem Termin zuordnen kann (Kundenaufträge, nicht bezahlt). */
   function termSites(keepId) { return state.data.auftraege.filter(function (a) { return a.kind === 'kunde' && (a.status !== 'Bezahlt' || a.id === keepId); }).sort(function (a, b) { return String(a.title).localeCompare(String(b.title), 'de'); }); }
   /** Findet eine Baustelle über ihren Namen (Groß-/Kleinschreibung egal). */
-  function siteByName(name) { var k = String(name || '').trim().toLowerCase(); if (!k) return null; return termSites().find(function (a) { return String(a.title).trim().toLowerCase() === k; }) || state.data.auftraege.find(function (a) { return a.kind === 'kunde' && String(a.title).trim().toLowerCase() === k; }) || null; }
+  function siteByName(name) { var k = String(name || '').trim().toLowerCase(); if (!k) return null; return termSites().find(function (a) { return String(a.title).trim().toLowerCase() === k; }) || state.data.auftraege.find(function (a) { return a.kind === 'kunde' && String(a.title).trim().toLowerCase() === k; }) || siteInText(k); }
+  /** Freitext wie „Negast Weidenring 12 Frau Jung“: genau eine Baustelle, deren Name darin vorkommt → diese. */
+  function siteInText(k) {
+    var hit = state.data.auftraege.filter(function (a) { var t = String(a.title || '').trim().toLowerCase(); return a.kind === 'kunde' && t.length >= 5 && k.indexOf(t) >= 0; });
+    return hit.length === 1 ? hit[0] : null;
+  }
   /** Name der Baustelle: verknüpfte Baustelle oder frei eingetragener Name (Feld baustelle). */
   function termSiteName(t) { var a = t.auftragId ? auftrag(t.auftragId) : null; return a ? a.title : (t.baustelle || ''); }
   function termShort(t) { return (t.time ? t.time.replace(/^0/, '') + ' ' : '') + t.title; }

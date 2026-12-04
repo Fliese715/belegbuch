@@ -302,6 +302,8 @@ input[type="text"], input[type="date"], select {
 .brow .bl2 .sub { flex: none; font-size: 12px; color: var(--muted); }
 .brow .badge { font-size: 11px; padding: 0 6px; flex: none; white-space: nowrap; }
 .brow .bl2 .meta { flex: 1; }
+.paidat { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); flex-wrap: wrap; }
+.paidat input { min-height: 40px; }
 .thumb.pdf { display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600; color: var(--muted); }
 .order { display: block; }
 .order .top1 { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
@@ -753,6 +755,11 @@ textarea { width: 100%; padding: 10px 12px; background: var(--surface); border: 
   var CATS = ['Material', 'Werkzeug & Maschinen', 'Fahrzeug & Kraftstoff', 'Arbeitskleidung & Schutz', 'Subunternehmer', 'Entsorgung & Container', 'Versicherung & Beiträge', 'Telefon & Internet', 'Büro & Software', 'Sonstiges'];
   var KM_RATE = 0.3, SPRIT_L100 = 8, SPRIT_PREIS = 2.3;
   var PAYS = ['Karte', 'Bar', 'Überweisung', 'Lastschrift', 'PayPal', 'Privat ausgelegt'];
+  /** Rechnung vom Lieferanten, die erst später bezahlt wird (Überweisung/Lastschrift). */
+  function payLater(b) { return b && (b.pay === 'Überweisung' || b.pay === 'Lastschrift'); }
+  /** Für Steuerjahr und Vorsteuer zählt der Tag der Zahlung (Abflussprinzip); ohne Angabe das Belegdatum. */
+  function payDate(b) { return payLater(b) && b.paidAt ? b.paidAt : b.date; }
+  function belegOffen(b) { return payLater(b) && !b.paidAt; }
   var VATS = [19, 7, 0];
   var STAT = { kunde: ['Anfrage', 'Angebot', 'Beauftragt', 'In Arbeit', 'Abgenommen', 'Berechnet', 'Bezahlt'], lieferant: ['Bestellt', 'Geliefert', 'Bezahlt'] };
   var KIND = { kunde: 'Baustelle', lieferant: 'Materialbestellung' };
@@ -1927,6 +1934,12 @@ textarea { width: 100%; padding: 10px 12px; background: var(--surface); border: 
             if (Object.keys(kp).length) await patch('auftraege', ex.id, kp);
             continue;
           }
+          if (ex && c !== 'auftraege' && d.aendern) {
+            var ap2 = {}, w2 = d.wenn || {};
+            Object.keys(d.aendern).forEach(function (k) { if (!(k in w2) || JSON.stringify(ex[k] === undefined ? '' : ex[k]) === JSON.stringify(w2[k])) ap2[k] = d.aendern[k]; });
+            if (Object.keys(ap2).length) { await patch(c, ex.id, ap2); n.chg = (n.chg || 0) + 1; }
+            continue;
+          }
           if (ex && c === 'auftraege' && (d.aendern || d.materialOhne)) {
             // Änderungsdatei: Felder nur ändern, wenn sie lokal noch den erwarteten alten Wert haben; Material einzeln entfernen
             var ap = {}, w = d.wenn || {};
@@ -2055,7 +2068,10 @@ textarea { width: 100%; padding: 10px 12px; background: var(--surface); border: 
     var fbs = fb48();
     // Äußerst wichtig: ab 90 Tagen vor Ablauf ganz oben, rot (ohne gültige Bescheinigung müssen Auftraggeber 15 % einbehalten)
     if (fbs.fileId && fbs.until && fbs.until <= addDays(today(), 90)) todo = '<button type="button" class="vip" data-act="settings"><span><b>⚠ ÄUSSERST WICHTIG:</b> Freistellungsbescheinigung § 48b ' + (fbs.until < today() ? '<b>abgelaufen</b> am ' : 'läuft ab am ') + fdate(fbs.until) + ' – jetzt neue beim Finanzamt beantragen (ELSTER „Sonstige Nachricht“, E-Mail oder Brief)</span><span class="badge bad">Äußerst wichtig</span></button>' + todo;
-    var gel = state.data.belege.filter(function (b) { return b.geladen; }).length;
+    var gel = state.data.belege.filter(function (b) { return b.geladen; }).length, bo = state.data.belege.filter(belegOffen).length;
+    if (bo) todo += '<button type="button" data-act="beleg-offen"><span>' + (bo === 1 ? '1 Lieferantenrechnung' : bo + ' Lieferantenrechnungen') + ' ohne Zahlungsdatum – bezahlt?</span><span class="badge warn">Prüfen</span></button>';
+    var soon = state.data.auftraege.filter(function (a) { return a.kind === 'lieferant' && a.status !== 'Bezahlt' && a.due && a.due >= today() && a.due <= addDays(today(), 7); });
+    soon.forEach(function (a) { todo += '<button type="button" data-act="open-auftrag" data-id="' + esc(a.id) + '"><span>Zahlung an ' + esc(a.party || 'Lieferant') + ' (' + esc(a.title) + ', ' + money(Number(a.amount) || 0) + ') fällig am ' + fdate(a.due) + '</span><span class="badge warn">Ansehen</span></button>'; });
     if (gel) todo += '<button type="button" data-act="tab" data-tab="belege"><span>' + (gel === 1 ? '1 geladener Beleg' : gel + ' geladene Belege') + ' noch nicht geprüft</span><span class="badge info">Prüfen</span></button>';
     if (bd) todo += '<button type="button" data-act="goto-backup"><span>' + esc(bd) + '</span><span class="badge warn">Sichern</span></button>';
     if (late.length) todo += '<button type="button" data-act="goto-late"><span>' + late.length + (late.length === 1 ? ' Auftrag ist überfällig' : ' Aufträge sind überfällig') + '</span><span class="badge bad">Ansehen</span></button>';
@@ -2140,7 +2156,7 @@ textarea { width: 100%; padding: 10px 12px; background: var(--surface); border: 
       var ord = b.orderId && om[b.orderId];
       // Kompakte Zeile so hoch wie das Vorschaubild: Lieferant + Betrag, darunter Datum · Baustelle/Kategorie · km; Rest beim Öffnen
       var m2 = [fdate(b.date), ord ? ord.title : b.cat, b.km ? fmtQ(b.km) + ' km' : ''].filter(Boolean).map(esc).join(' · ');
-      var flag = !b.photoId && !b.photoData ? ' <span class="badge warn">Foto fehlt</span>' : b.geladen ? ' <span class="badge info">geladen · prüfen</span>' : '';
+      var flag = !b.photoId && !b.photoData ? ' <span class="badge warn">Foto fehlt</span>' : b.geladen ? ' <span class="badge info">geladen · prüfen</span>' : belegOffen(b) ? ' <span class="badge warn">Zahlung offen?</span>' : '';
       return '<article class="row brow' + (b.geladen ? ' geladen' : '') + '" tabindex="0" role="button" data-edit="belege:' + esc(b.id) + '" title="' + esc([b.vendor, b.cat, b.pay, b.vaddr].filter(Boolean).join(' · ')) + '">' + thumb +
         '<div class="main"><div class="bl1"><span class="vendor">' + esc(b.vendor) + '</span><span class="num">' + money(b.gross) + '</span></div>' +
         '<div class="bl2"><span class="meta">' + m2 + '</span>' + flag + '<span class="sub">' + (b.vat || 0) + ' %</span></div></div></article>';
@@ -2429,7 +2445,7 @@ textarea { width: 100%; padding: 10px 12px; background: var(--surface); border: 
   function jahrData(y) {
     var inY = function (d) { return String(d || '').indexOf(y) === 0; };
     var R = state.data.rechnungen.filter(function (x) { return x.nr && inY(x.date) && (issued(x) || x.status === 'Storniert' || reType(x) === 'storno'); });
-    var B = state.data.belege.filter(function (b) { return inY(b.date); }), cats = {};
+    var B = state.data.belege.filter(function (b) { return inY(payDate(b)); }), cats = {};
     B.forEach(function (b) { cats[b.cat || 'Sonstiges'] = (cats[b.cat || 'Sonstiges'] || 0) + (Number(b.gross) || 0); });
     var A = state.data.auftraege.filter(function (a) { return a.kind === 'kunde'; });
     var kmMat = sum(B, function (b) { return Number(b.km) || 0; }), kmBau = sum(A.filter(function (a) { return inY(a.date); }), siteKmTotal);
@@ -2473,7 +2489,7 @@ textarea { width: 100%; padding: 10px 12px; background: var(--surface); border: 
       out.re.push({ nr: r.nr, name: r.name, d: d, net: net, k: k, id: r.id });
     });
     state.data.belege.forEach(function (b) {
-      if (!b.date || b.date.slice(0, 4) !== y) return; var v = Number(b.vat) || 0, g = Number(b.gross) || 0; if (!v || !g) return;
+      if (!payDate(b) || payDate(b).slice(0, 4) !== y) return; var v = Number(b.vat) || 0, g = Number(b.gross) || 0; if (!v || !g) return;
       var vs = r2(g - g / (1 + v / 100)); out.vor = r2(out.vor + vs); out.be.push({ d: b.date, v: b.vendor, g: g, vat: v, vs: vs, id: b.id });
     });
     out.v19 = r2(out.v19); out.v7 = r2(out.v7); out.ust = r2(out.v19 + out.v7); out.saldo = r2(out.ust - out.vor); out.klein = !!f.kleinunt;
@@ -3392,6 +3408,7 @@ textarea { width: 100%; padding: 10px 12px; background: var(--surface); border: 
       '<div class="grid2 stack"><div class="field"><label for="f-vat">MwSt-Satz</label><select id="f-vat">' + options(VATS, v.vat, function (r) { return r + ' %'; }) + '</select></div>' +
       '<div class="field"><label for="f-cat">Kategorie</label><select id="f-cat">' + options(withCur(CATS, v.cat), v.cat) + '</select></div></div>' +
       '<div class="grid2 stack"><div class="field"><label for="f-pay">Bezahlt mit</label><select id="f-pay">' + options(withCur(PAYS, v.pay), v.pay) + '</select></div>' +
+      '<div class="field" id="paidAtWrap"' + (payLater(v) ? '' : ' hidden') + '><label for="f-paidat">Bezahlt am (leer = noch offen)</label><input id="f-paidat" type="date" value="' + esc(v.paidAt || '') + '"></div></div><div class="grid2 stack">' +
       '<div class="field"><label for="f-order">Baustelle</label><select id="f-order"><option value="">Keine (allgemeine Kosten)</option>' + orders.map(function (a) { return '<option value="' + esc(a.id) + '"' + (a.id === v.orderId ? ' selected' : '') + '>' + esc(a.title) + (a.party ? ' – ' + esc(a.party) : '') + '</option>'; }).join('') + '</select></div></div>' +
       '<div class="field trip"><span class="lbl">Fahrt zum Einkauf (optional)</span><div class="field"><label for="f-vaddr">Adresse des Lieferanten (laut Beleg)</label><input id="f-vaddr" type="text" autocomplete="off" placeholder="z. B. Gruenhufer Bogen 13-17, 18437 Stralsund" value="' + esc(v.vaddr || '') + '"></div><div class="grid2 stack"><div class="field"><label for="f-place">Einkaufsort</label><input id="f-place" type="text" autocomplete="off" placeholder="leer lassen: wird aus dem Lieferanten abgeleitet" value="' + esc(v.place || '') + '"></div>' +
       '<div class="field"><label for="f-km">Gefahrene km gesamt</label><input id="f-km" type="text" inputmode="decimal" autocomplete="off" placeholder="z. B. 24" value="' + (v.km ? String(v.km).replace('.', ',') : '') + '"></div></div>' +
@@ -3509,6 +3526,7 @@ textarea { width: 100%; padding: 10px 12px; background: var(--surface); border: 
       obj = { date: val('f-date'), vendor: val('f-vendor'), gross: Math.round(gross * 100) / 100, vat: Number(val('f-vat')), cat: val('f-cat'), pay: val('f-pay'), orderId: val('f-order'), note: val('f-note') };
       if (val('f-place')) obj.place = val('f-place');
       if (val('f-vaddr')) obj.vaddr = val('f-vaddr');
+      if (payLater(obj) && val('f-paidat')) { if (val('f-paidat') < obj.date) return formErr('„Bezahlt am“ kann nicht vor dem Belegdatum liegen.'); obj.paidAt = val('f-paidat'); }
       var kmv = parseNum(val('f-km')); if (kmv > 0) { obj.km = Math.round(kmv * 10) / 10; if (!$('#f-back').checked) obj.back = false; }
       if (draft.photoId) { obj.photoId = draft.photoId; obj.photoKind = draft.photoKind || 'img'; }
       else if (draft.photoData) { obj.photoData = draft.photoData; obj.photoKind = 'img'; }
@@ -3624,10 +3642,10 @@ textarea { width: 100%; padding: 10px 12px; background: var(--surface); border: 
   }
   function exportBelege() {
     var rows = filteredBelege().slice().reverse(), om = orderMap();
-    var head = ['Datum', 'Lieferant', 'Kategorie', 'Brutto', 'MwSt-Satz %', 'Netto', 'Vorsteuer', 'Bezahlt mit', 'Baustelle', 'Adresse Lieferant', 'Einkaufsort', 'Gefahrene km', 'Rückfahrt eingerechnet', 'Notiz', 'Foto vorhanden'];
+    var head = ['Datum', 'Lieferant', 'Kategorie', 'Brutto', 'MwSt-Satz %', 'Netto', 'Vorsteuer', 'Bezahlt mit', 'Bezahlt am', 'Baustelle', 'Adresse Lieferant', 'Einkaufsort', 'Gefahrene km', 'Rückfahrt eingerechnet', 'Notiz', 'Foto vorhanden'];
     var body = rows.map(function (b) {
       var vat = vatPart(b.gross, b.vat);
-      return [fdate(b.date), b.vendor, b.cat, de(b.gross), b.vat, de(b.gross - vat), de(vat), b.pay, b.orderId && om[b.orderId] ? om[b.orderId].title : '', b.vaddr || '', b.place || '', b.km ? de(b.km) : '', b.km ? (b.back === false ? 'nein' : 'ja') : '', b.note, (b.photoId || b.photoData) ? 'ja' : 'nein'];
+      return [fdate(b.date), b.vendor, b.cat, de(b.gross), b.vat, de(b.gross - vat), de(vat), b.pay, payLater(b) ? (b.paidAt ? fdate(b.paidAt) : 'offen') : fdate(b.date), b.orderId && om[b.orderId] ? om[b.orderId].title : '', b.vaddr || '', b.place || '', b.km ? de(b.km) : '', b.km ? (b.back === false ? 'nein' : 'ja') : '', b.note, (b.photoId || b.photoData) ? 'ja' : 'nein'];
     });
     var tag = state.fb.month !== 'all' ? state.fb.month : today().slice(0, 4);
     exportCsv('belege-' + tag + '.csv', [head].concat(body));
@@ -5052,6 +5070,17 @@ var XS = [20, 29, 120, 138, 154, 172, 190], top = y - 4;
   function reType(x) { return (x && x.type) || 'rechnung'; }
   var RE_LABEL = { rechnung: 'Rechnung', abschlag: 'Abschlagsrechnung', schluss: 'Schlussrechnung', storno: 'Stornorechnung' };
   function issued(x) { return x.status === 'Gestellt' || x.status === 'Bezahlt'; }
+  /** Netto aller gültigen Rechnungen einer Baustelle (ohne Stornos; mit Schlussrechnung zählen die Abschläge nicht doppelt). */
+  function billedNet(aid, extra) {
+    var R = state.data.rechnungen.filter(function (x) { return x.auftragId === aid && issued(x) && reType(x) !== 'storno' && (!extra || x.id !== extra.id); });
+    if (extra) R.push(extra);
+    var schluss = R.some(function (x) { return reType(x) === 'schluss'; });
+    return r2(sum(R.filter(function (x) { return !(schluss && reType(x) === 'abschlag'); }), function (x) { return calcAng(x).net2; }));
+  }
+  /** Alle gestellten Rechnungen der Baustelle bezahlt? */
+  function allPaid(aid, extra) {
+    return state.data.rechnungen.filter(function (x) { return x.auftragId === aid && issued(x) && reType(x) !== 'storno' && (!extra || x.id !== extra.id); }).concat(extra ? [extra] : []).every(function (x) { return x.status === 'Bezahlt'; });
+  }
   /** Gestellte (nicht stornierte) Abschlagsrechnungen einer Baustelle, älteste zuerst. */
   function abschlaege(aid) { return state.data.rechnungen.filter(function (x) { return x.auftragId === aid && reType(x) === 'abschlag' && issued(x); }).sort(function (a, b) { return reNrKey(a.nr).localeCompare(reNrKey(b.nr)); }); }
   function deductOf(aid) { return abschlaege(aid).map(function (x) { var c = calcAng(x); return { id: x.id, nr: x.nr, date: x.date, net: c.net2, vat: c.vat, gross: c.gross }; }); }
@@ -5319,7 +5348,7 @@ var XS = [20, 29, 120, 138, 154, 172, 190], top = y - 4;
     if (!locked) actions = (draft.id ? '<button type="button" class="btn danger left" data-act="re-del">Löschen</button>' : '') +
       '<button type="button" class="btn" data-act="cancel">Schließen</button><button type="button" class="btn" data-act="re-save">Speichern</button><button type="button" class="btn" data-act="re-view">PDF ansehen</button>' +
       '<button type="button" class="btn primary cta" data-act="re-issue">✓ Rechnung prüfen und stellen</button>';
-    else if (A.status === 'Gestellt') actions = '<button type="button" class="btn" data-act="cancel">Schließen</button><button type="button" class="btn" data-act="re-view">PDF ansehen & senden</button><button type="button" class="btn primary cta" data-act="re-paid">✓ Als bezahlt markieren</button>' +
+    else if (A.status === 'Gestellt') actions = '<button type="button" class="btn" data-act="cancel">Schließen</button><button type="button" class="btn" data-act="re-view">PDF ansehen & senden</button><label class="paidat">Geld eingegangen am <input type="date" id="re-paidat" value="' + today() + '" max="' + today() + '" min="' + esc(A.date || '') + '"></label><button type="button" class="btn primary cta" data-act="re-paid">✓ Als bezahlt markieren</button>' +
       '<button type="button" class="btn danger stornobtn" data-act="re-storno">Rechnung stornieren</button>';
     else if (A.status === 'Bezahlt') actions = '<button type="button" class="btn" data-act="cancel">Schließen</button><button type="button" class="btn" data-act="re-view">PDF ansehen</button><button type="button" class="btn" data-act="re-unpaid">Doch nicht bezahlt</button><button type="button" class="btn danger stornobtn" data-act="re-storno">Rechnung stornieren</button>';
     else actions = '<button type="button" class="btn" data-act="cancel">Schließen</button>';
@@ -5358,7 +5387,7 @@ var XS = [20, 29, 120, 138, 154, 172, 190], top = y - 4;
       (A.status === 'Gestellt' && reType(A) !== 'storno' ? '<h3 class="section-h">Zahlungserinnerung und Mahnungen</h3><div id="mahnBox">' + mahnHtml(A) + '</div>' : (A.mahn && A.mahn.length ? '<h3 class="section-h">Mahnungen</h3><div id="mahnBox">' + mahnHtml(A) + '</div>' : '')) +
       '<p class="err" id="formErr" role="alert"></p><div class="actions">' + actions + '</div>';
     $('#angBody').classList.toggle('locked', locked);
-    if (locked) document.querySelectorAll('#angBody input, #angBody select, #angBody textarea').forEach(function (el) { if (el.id !== 'mailSubj' && el.id !== 'mailBody' && el.id !== 'mahnTextIn' && el.id !== 'mahnPausch') el.disabled = true; });
+    if (locked) document.querySelectorAll('#angBody input, #angBody select, #angBody textarea').forEach(function (el) { if (el.id !== 're-paidat' && el.id !== 'mailSubj' && el.id !== 'mailBody' && el.id !== 'mahnTextIn' && el.id !== 'mahnPausch') el.disabled = true; });
   }
   function reDates(A, k, v) {
     if (k === 'terms') A.terms = v === 'custom' ? 'custom' : Number(v); else A[k] = v;
@@ -5399,15 +5428,23 @@ var XS = [20, 29, 120, 138, 154, 172, 190], top = y - 4;
     A.nr = nextReNr(A); A.status = 'Gestellt'; A.issuedAt = today();
     if (!(await saveRe(true))) { A.nr = ''; A.status = 'Entwurf'; return; }
     try { var ag = A.angebotId ? state.data.angebote.find(function (x) { return x.id === A.angebotId; }) : null; if (ag && (ag.status === 'Entwurf' || ag.status === 'Versendet')) await patch('angebote', ag.id, { status: 'Angenommen' }); } catch (e) { /* Angebot bleibt */ }
-    try { var a = auftrag(A.auftragId); if (a && a.status !== 'Bezahlt' && reType(A) !== 'abschlag') await patch('auftraege', a.id, { status: 'Berechnet', amount: calcAng(A).net2 }); } catch (e) { /* Status der Baustelle bleibt */ }
+    try {
+      // Auftragswert = alle Rechnungen der Baustelle zusammen (nicht nur die letzte); bei Abschlägen nur, wenn noch keiner eingetragen ist
+      var a = auftrag(A.auftragId), bn = a ? billedNet(a.id, A) : 0;
+      if (a && reType(A) !== 'abschlag' && a.status !== 'Bezahlt') await patch('auftraege', a.id, { status: 'Berechnet', amount: Math.max(Number(a.amount) || 0, bn) });
+      else if (a && !(Number(a.amount) > 0)) await patch('auftraege', a.id, { amount: bn });
+    } catch (e) { /* Status der Baustelle bleibt */ }
     draft.confirmIssue = false;
     renderRe();
     toast('Rechnung ' + A.nr + ' gestellt');
   }
   async function payRe() {
-    var A = draft.a; A.status = 'Bezahlt'; A.paidAt = today();
-    if (!(await saveRe(false))) { A.status = 'Gestellt'; return; }
-    try { var a = auftrag(A.auftragId); if (a && reType(A) !== 'abschlag') await patch('auftraege', a.id, { status: 'Bezahlt' }); } catch (e) { /* Status der Baustelle bleibt */ }
+    var A = draft.a, pd = $('#re-paidat') && $('#re-paidat').value;
+    if (pd && (pd > today() || pd < A.date)) return formErr('Das Zahlungsdatum muss zwischen Rechnungsdatum und heute liegen.');
+    A.status = 'Bezahlt'; A.paidAt = pd || today();
+    if (!(await saveRe(false))) { A.status = 'Gestellt'; delete A.paidAt; return; }
+    // Baustelle erst „Bezahlt“, wenn alle ihre Rechnungen (auch Abschläge) bezahlt sind
+    try { var a = auftrag(A.auftragId); if (a && reType(A) !== 'abschlag' && allPaid(a.id, A)) await patch('auftraege', a.id, { status: 'Bezahlt' }); } catch (e) { /* Status der Baustelle bleibt */ }
     renderRe(); toast('Als bezahlt markiert');
   }
   /** „Doch nicht bezahlt“: Bezahlt-Markierung zurücknehmen (z. B. versehentlich gesetzt). */
@@ -5650,6 +5687,8 @@ var XS = [20, 29, 120, 138, 154, 172, 190], top = y - 4;
       else if (act === 'fa-clear') { state.fa.run = false; state.fa.km = false; state.fa.year = ''; renderAuftraege(); }
       else if (act === 'goto-kunden') { state.fa = { kind: 'kunde', open: true }; setTab('auftraege'); }
       else if (act === 'goto-late') { state.fa = { kind: 'all', open: true }; setTab('auftraege'); }
+      else if (act === 'open-auftrag') openAuftrag(a.dataset.id);
+      else if (act === 'beleg-offen') { var bo1 = state.data.belege.filter(belegOffen).sort(function (x, y) { return x.date < y.date ? -1 : 1; })[0]; if (bo1) openBeleg(bo1.id); }
       return;
     }
     var row = e.target.closest('[data-edit]');
@@ -5747,6 +5786,7 @@ var XS = [20, 29, 120, 138, 154, 172, 190], top = y - 4;
     if (t.id === 'fb-month') { state.fb.month = t.value; renderBelege(); }
     else if (t.id === 'fb-cat') { state.fb.cat = t.value; renderBelege(); }
     else if (t.id === 'fb-nophoto') { state.fb.nophoto = t.checked; renderBelege(); }
+    else if (t.id === 'f-pay' && $('#paidAtWrap')) { $('#paidAtWrap').hidden = !payLater({ pay: t.value }); }
     else if (t.id === 're-open') { try { localStorage.setItem(RE_OPEN_KEY, t.checked ? '1' : '0'); } catch (e) { /* kein Speicher */ } renderRechnungen(); }
     else if (t.id === 'fa-open') { state.fa.open = t.checked; faSave(); renderAuftraege(); }
     else if (t.id === 'f-kind') {

@@ -28,7 +28,11 @@ const fs = require('fs'), os = require('os');
   // besseres Foto nachreichen: ersetzt nur das alte Foto aus dem Chat
   const F = JSON.parse(fs.readFileSync(tmp + '/ffh-beleg.json', 'utf8')); const r0 = F.data.belege[0], old = r0.photoId;
   r0.altFoto = old; r0.photoId = old + 'b'; F.files[old + 'b'] = F.files[old]; delete F.files[old]; fs.writeFileSync(tmp + '/ffh-beleg2.json', JSON.stringify(F));
-  await page.setInputFiles('#belegImport', tmp + '/ffh-beleg2.json'); await page.waitForFunction(() => /Neues Foto/.test(document.querySelector('#belegImportMsg').textContent));
+  await page.setInputFiles('#belegImport', tmp + '/ffh-beleg2.json'); await page.waitForFunction(() => /Geändert/.test(document.querySelector('#belegImportMsg').textContent));
   assert(await page.evaluate(id => JSON.parse(localStorage.getItem('belegbuch:belege'))[0].photoId === id, old + 'b') && await page.$$eval('#belegeList .row', r => r.length) === 1, 'neues Foto am selben Beleg, nichts doppelt');
+  // Zahlungsdatum nachtragen (nur wenn noch leer)
+  const Z = { app: 'belegbuch', v: 1, data: { belege: [{ id: r0.id, aendern: { paidAt: '2026-10-11' }, wenn: { paidAt: '' } }] }, files: {} }; fs.writeFileSync(tmp + '/z.json', JSON.stringify(Z));
+  await page.setInputFiles('#belegImport', tmp + '/z.json'); await page.waitForTimeout(500);
+  assert(await page.evaluate(() => JSON.parse(localStorage.getItem('belegbuch:belege'))[0].paidAt === '2026-10-11'), 'Zahlungsdatum per Datei nachgetragen');
   console.log('Fehler:', errs.join('|') || 'keine'); await b.close();
 })();

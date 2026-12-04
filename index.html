@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#1747a6"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><style>:root{color-scheme:light;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}body{margin:0;font:14px system-ui,sans-serif}img{max-width:100%}[hidden]{display:none!important}</style></head><body><script>window.APP_BUILD = "04.12.2026 12:58";</script><!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#1747a6"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><style>:root{color-scheme:light;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}body{margin:0;font:14px system-ui,sans-serif}img{max-width:100%}[hidden]{display:none!important}</style></head><body><script>window.APP_BUILD = "04.12.2026 15:00";</script><!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <title>FFH Bau und Büro</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
@@ -1958,6 +1958,13 @@ textarea { width: 100%; padding: 10px 12px; background: var(--surface); border: 
       for (var i = 0; i < rows.length; i++) {
         var d = rows[i], ex = state.data.belege.find(function (x) { return x.id === d.id; });
         // besseres Foto zu einem schon geladenen Beleg: nur ersetzen, wenn dort noch das alte Foto aus dem Chat hängt
+        if (ex && d.aendern) {
+          // Änderung an einem schon geladenen Beleg (z. B. Zahlungsdatum) – nur wenn das Feld lokal noch den erwarteten Wert hat
+          var bp = {}, bw = d.wenn || {};
+          Object.keys(d.aendern).forEach(function (k) { if (!(k in bw) || JSON.stringify(ex[k] === undefined ? '' : ex[k]) === JSON.stringify(bw[k])) bp[k] = d.aendern[k]; });
+          if (Object.keys(bp).length) { await patch('belege', ex.id, bp); foto.push(d); } else da.push(d);
+          continue;
+        }
         if (ex && d.altFoto && d.photoId && ex.photoId === d.altFoto && mode === 'local') { await patch('belege', ex.id, { photoId: d.photoId, photoKind: d.photoKind || 'pdf' }); foto.push(d); continue; }
         if (ex) { da.push(d); continue; }
         var o = Object.assign({}, d, { geladen: today(), _t: Date.now() }); delete o.id; delete o.altFoto;
@@ -1970,10 +1977,10 @@ textarea { width: 100%; padding: 10px 12px; background: var(--surface); border: 
       if (!DB) { saveLocal(); render(); }
       var line = function (d) { return (d.vendor || 'Beleg') + ' vom ' + fdate(d.date) + ' über ' + money(Number(d.gross) || 0); };
       msg.textContent = (neu.length ? (neu.length === 1 ? 'Geladen: ' : neu.length + ' Belege geladen: ') + neu.map(line).join('; ') + '. Farbig markiert – bitte prüfen.' : '') +
-        (foto.length ? (neu.length ? ' ' : '') + 'Neues Foto/PDF übernommen: ' + foto.map(line).join('; ') + '.' : '') +
+        (foto.length ? (neu.length ? ' ' : '') + 'Geändert: ' + foto.map(line).join('; ') + '.' : '') +
         (da.length ? (neu.length || foto.length ? ' ' : '') + (da.length === 1 ? 'Schon vorhanden, nicht doppelt angelegt: ' : da.length + ' schon vorhanden, nicht doppelt angelegt: ') + da.map(line).join('; ') + '.' : '');
       if (neu.length) { state.fb.month = 'all'; state.fb.q = ''; if ($('#fb-q')) $('#fb-q').value = ''; renderBelege(); }
-      toast(neu.length ? (neu.length === 1 ? 'Beleg geladen' : neu.length + ' Belege geladen') : foto.length ? 'Neues Foto übernommen' : 'Beleg war schon da');
+      toast(neu.length ? (neu.length === 1 ? 'Beleg geladen' : neu.length + ' Belege geladen') : foto.length ? 'Beleg geändert' : 'Beleg war schon da');
     } catch (e) { msg.textContent = e && e.code === 'bad' ? 'Das ist keine Beleg-Datei von FFH Bau und Büro.' : unpackErr(e); }
   }
   /** Rechnungs-Datei aus dem Chat: übernimmt neue Rechnungen samt Baustellen, Kunden und Original-PDFs (nichts wird überschrieben). */

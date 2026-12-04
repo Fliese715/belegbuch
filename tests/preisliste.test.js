@@ -10,7 +10,7 @@ const { chromium } = require('playwright');
   await page.goto(APP); await page.waitForSelector('.mtile');
   await page.click('.mtile[data-act="settings"]'); await page.waitForSelector('.catg');
   const g = await page.$$eval('.catg', e => e.map(x => x.textContent));
-  assert(g.join('|') === 'Verlegen|Zuschläge|Untergrund & Abbruch|Abdichtung|Profile & Zuschnitt|Dusche & Bad|Sonstiges', 'Gruppen in Firma & Einstellungen');
+  assert(g.join('|') === 'Verlegen|Zuschläge|Untergrund & Abbruch|Abdichtung|Profile & Zuschnitt|Edelstahlschienen & Ecken|Dusche & Bad|Sonstiges', 'Gruppen in Firma & Einstellungen');
   for (const id of ['dichtband', 'dichtecke-innen', 'dichtecke-aussen', 'manschette-wand', 'manschette-boden', 'entkopplung', 'profil', 'gehrung', 'bohrung', 'treppe', 'fensterbank', 'bodenablauf', 'duschrinne', 'grundierung', 'verfugen'])
     if (!(await page.$('#p-' + id))) assert(false, 'Position fehlt: ' + id);
   assert(true, '15 neue Positionen mit Preisfeldern');

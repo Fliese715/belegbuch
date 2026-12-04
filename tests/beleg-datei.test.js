@@ -15,7 +15,7 @@ const fs = require('fs'), os = require('os');
   assert(await page.isVisible('label[for="belegImport"]'), 'Knopf „Beleg-Datei von Claude laden“ in Kosten & Fahrten');
   await page.setInputFiles('#belegImport', tmp + '/ffh-beleg.json'); await page.waitForFunction(() => /Geladen/.test(document.querySelector('#belegImportMsg').textContent));
   assert(/Geladen: STARK Deutschland vom 30\.11\.2026 über 7,52/.test(await page.textContent('#belegImportMsg')), 'Meldung nennt den Beleg: ' + await page.textContent('#belegImportMsg'));
-  assert(await page.isVisible('#belegeList .row.geladen .badge.info') && /bitte prüfen/.test(await page.textContent('#belegeList .row.geladen')), 'Beleg farbig markiert „Geladen am … · bitte prüfen“');
+  assert(await page.isVisible('#belegeList .row.geladen .badge.info') && /prüfen/.test(await page.textContent('#belegeList .row.geladen')), 'Beleg farbig markiert „Geladen am … · bitte prüfen“');
   assert(await page.isVisible('#belegeList .row.geladen img.thumb'), 'Foto hängt am Beleg');
   assert(await page.evaluate(() => !(JSON.parse(localStorage.getItem('belegbuch:auftraege') || '[]')).some(a => a.id === 'x')), 'andere Daten der Datei werden nicht übernommen');
   await page.setInputFiles('#belegImport', tmp + '/ffh-beleg.json'); await page.waitForFunction(() => /Schon vorhanden/.test(document.querySelector('#belegImportMsg').textContent));

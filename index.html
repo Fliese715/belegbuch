@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#1747a6"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><style>:root{color-scheme:light;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}body{margin:0;font:14px system-ui,sans-serif}img{max-width:100%}[hidden]{display:none!important}</style></head><body><script>window.APP_BUILD = "04.12.2026 09:13";</script><!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#1747a6"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><style>:root{color-scheme:light;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}body{margin:0;font:14px system-ui,sans-serif}img{max-width:100%}[hidden]{display:none!important}</style></head><body><script>window.APP_BUILD = "04.12.2026 10:18";</script><!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <title>FFH Bau und Büro</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
@@ -294,6 +294,14 @@ input[type="text"], input[type="date"], select {
 .syncbox { display: flex; flex-direction: column; gap: 10px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px; }
 .syncbox input[type=file] { width: 100%; min-height: 44px; }
 .docname { font-weight: 600; min-height: 40px; }
+.row.brow { padding-block: 6px; gap: 10px; align-items: center; min-height: 0; }
+.brow .thumb { width: 44px; height: 44px; }
+.brow .bl1, .brow .bl2 { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; min-width: 0; }
+.brow .bl1 .vendor, .brow .bl2 .meta { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; overflow-wrap: normal; }
+.brow .bl1 .num { flex: none; font-weight: 600; }
+.brow .bl2 .sub { flex: none; font-size: 12px; color: var(--muted); }
+.brow .badge { font-size: 11px; padding: 0 6px; flex: none; white-space: nowrap; }
+.brow .bl2 .meta { flex: 1; }
 .thumb.pdf { display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600; color: var(--muted); }
 .order { display: block; }
 .order .top1 { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
@@ -2127,15 +2135,12 @@ textarea { width: 100%; padding: 10px 12px; background: var(--surface); border: 
       var fo = b.photoId && fileSrc(b.photoId) ? ' data-act="file-open" data-id="' + esc(b.photoId) + '" data-kind="' + esc(b.photoKind || 'img') + '" data-label="' + esc('Beleg ' + (b.vendor || '')) + '" title="Beleg anzeigen"' : '';
       var thumb = b.photoId ? (b.photoKind === 'pdf' || b.photoKind === 'xml' ? '<span class="thumb pdf"' + fo + '>' + (b.photoKind === 'xml' ? 'XML' : 'PDF') + '</span>' : (fileSrc(b.photoId) ? '<img class="thumb" alt="Beleg anzeigen" loading="lazy"' + fo + ' src="' + esc(fileSrc(b.photoId)) + '">' : '<span class="thumb pdf">Foto</span>')) : (b.photoData ? '<img class="thumb" alt="" src="' + esc(b.photoData) + '">' : '');
       var ord = b.orderId && om[b.orderId];
-      return '<article class="row' + (b.geladen ? ' geladen' : '') + '" tabindex="0" role="button" data-edit="belege:' + esc(b.id) + '">' + thumb +
-        '<div class="main"><div class="vendor">' + esc(b.vendor) + '</div>' +
-        '<div class="meta">' + fdate(b.date) + ' · ' + esc(b.cat) + ' · ' + esc(b.pay) + '</div>' +
-        (b.vaddr ? '<div class="meta">' + esc(b.vaddr) + '</div>' : '') +
-        (b.place || b.km ? '<div class="meta">' + (b.place ? esc(b.place) : '') + (b.place && b.km ? ' · ' : '') + (b.km ? fmtQ(b.km) + ' km gefahren' + (b.back === false ? ' (nur Hinfahrt)' : ' (inkl. Rückfahrt nach Hause)') : '') + '</div>' : '') +
-        (ord ? '<div class="meta">Baustelle: ' + esc(ord.title) + '</div>' : '') +
-        (!b.photoId && !b.photoData ? '<div class="meta"><span class="badge warn">Foto fehlt</span></div>' : '') +
-        (b.geladen ? '<div class="meta"><span class="badge info">Geladen am ' + fdate(b.geladen) + ' · bitte prüfen</span></div>' : '') +
-        '</div><div class="amt"><div class="num">' + money(b.gross) + '</div><div class="sub">' + (b.vat || 0) + ' % MwSt</div></div></article>';
+      // Kompakte Zeile so hoch wie das Vorschaubild: Lieferant + Betrag, darunter Datum · Baustelle/Kategorie · km; Rest beim Öffnen
+      var m2 = [fdate(b.date), ord ? ord.title : b.cat, b.km ? fmtQ(b.km) + ' km' : ''].filter(Boolean).map(esc).join(' · ');
+      var flag = !b.photoId && !b.photoData ? ' <span class="badge warn">Foto fehlt</span>' : b.geladen ? ' <span class="badge info">geladen · prüfen</span>' : '';
+      return '<article class="row brow' + (b.geladen ? ' geladen' : '') + '" tabindex="0" role="button" data-edit="belege:' + esc(b.id) + '" title="' + esc([b.vendor, b.cat, b.pay, b.vaddr].filter(Boolean).join(' · ')) + '">' + thumb +
+        '<div class="main"><div class="bl1"><span class="vendor">' + esc(b.vendor) + '</span><span class="num">' + money(b.gross) + '</span></div>' +
+        '<div class="bl2"><span class="meta">' + m2 + '</span>' + flag + '<span class="sub">' + (b.vat || 0) + ' %</span></div></div></article>';
     }).join('');
   }
 

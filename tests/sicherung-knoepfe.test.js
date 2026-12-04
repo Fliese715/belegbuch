@@ -13,7 +13,7 @@ const assert = (ok, msg) => { console.log((ok ? 'ok   ' : 'FALSCH ') + msg); if 
   await page.goto(APP); await page.waitForSelector('#backupInfo', { state: 'attached' });
   await page.evaluate(() => { localStorage.setItem('belegbuch:belege', '[]'); localStorage.setItem('belegbuch:auftraege', '[]'); });
   await page.reload(); await page.waitForSelector('.mtile');
-  assert(await page.isVisible('label.menuload[for="anyFile"]'), 'Startseite: Knopf „Datei von Claude laden“');
+  assert(!(await page.$('label.menuload')), 'Startseite ohne extra Lade-Knopf (dafür gibt es die Kachel Datensicherung)');
   // Beleg-Datei über den Start-Knopf
   fs.writeFileSync(tmp + '/b.json', JSON.stringify({ app: 'belegbuch', v: 1, data: { belege: [{ id: 'x1', date: '2026-12-04', vendor: 'STARK', gross: 10, vat: 19, cat: 'Material', pay: 'Karte' }] }, files: {} }));
   await page.setInputFiles('#anyFile', tmp + '/b.json'); await page.waitForFunction(() => /Geladen/.test(document.querySelector('#belegImportMsg').textContent));

@@ -1880,11 +1880,13 @@ textarea { width: 100%; padding: 10px 12px; background: var(--surface); border: 
       var ids = {}; rows.forEach(function (d) { if (d.photoId) ids[d.photoId] = 1; });
       var files = {}; Object.keys(file.files || {}).forEach(function (k) { if (ids[k]) files[k] = file.files[k]; });
       if (Object.keys(files).length) await importFiles(files);
-      var neu = [], da = [];
+      var neu = [], da = [], foto = [];
       for (var i = 0; i < rows.length; i++) {
-        var d = rows[i];
-        if (state.data.belege.some(function (x) { return x.id === d.id; })) { da.push(d); continue; }
-        var o = Object.assign({}, d, { geladen: today(), _t: Date.now() }); delete o.id;
+        var d = rows[i], ex = state.data.belege.find(function (x) { return x.id === d.id; });
+        // besseres Foto zu einem schon geladenen Beleg: nur ersetzen, wenn dort noch das alte Foto aus dem Chat hängt
+        if (ex && d.altFoto && d.photoId && ex.photoId === d.altFoto && mode === 'local') { await patch('belege', ex.id, { photoId: d.photoId, photoKind: d.photoKind || 'pdf' }); foto.push(d); continue; }
+        if (ex) { da.push(d); continue; }
+        var o = Object.assign({}, d, { geladen: today(), _t: Date.now() }); delete o.id; delete o.altFoto;
         if (mode !== 'local' && o.photoId) {
           var fx = files[o.photoId]; delete o.photoId;
           if (fx && fx.b64 && ASSETS) { try { o.photoId = await storeFile(new Blob([unb64(fx.b64)], { type: fx.type || 'image/jpeg' }), fx.name || ''); } catch (e2) { delete o.photoKind; } } else delete o.photoKind;
@@ -1894,9 +1896,10 @@ textarea { width: 100%; padding: 10px 12px; background: var(--surface); border: 
       if (!DB) { saveLocal(); render(); }
       var line = function (d) { return (d.vendor || 'Beleg') + ' vom ' + fdate(d.date) + ' über ' + money(Number(d.gross) || 0); };
       msg.textContent = (neu.length ? (neu.length === 1 ? 'Geladen: ' : neu.length + ' Belege geladen: ') + neu.map(line).join('; ') + '. Farbig markiert – bitte prüfen.' : '') +
-        (da.length ? (neu.length ? ' ' : '') + (da.length === 1 ? 'Schon vorhanden, nicht doppelt angelegt: ' : da.length + ' schon vorhanden, nicht doppelt angelegt: ') + da.map(line).join('; ') + '.' : '');
+        (foto.length ? (neu.length ? ' ' : '') + 'Neues Foto/PDF übernommen: ' + foto.map(line).join('; ') + '.' : '') +
+        (da.length ? (neu.length || foto.length ? ' ' : '') + (da.length === 1 ? 'Schon vorhanden, nicht doppelt angelegt: ' : da.length + ' schon vorhanden, nicht doppelt angelegt: ') + da.map(line).join('; ') + '.' : '');
       if (neu.length) { state.fb.month = 'all'; state.fb.q = ''; if ($('#fb-q')) $('#fb-q').value = ''; renderBelege(); }
-      toast(neu.length ? (neu.length === 1 ? 'Beleg geladen' : neu.length + ' Belege geladen') : 'Beleg war schon da');
+      toast(neu.length ? (neu.length === 1 ? 'Beleg geladen' : neu.length + ' Belege geladen') : foto.length ? 'Neues Foto übernommen' : 'Beleg war schon da');
     } catch (e) { msg.textContent = e && e.code === 'bad' ? 'Das ist keine Beleg-Datei von FFH Bau und Büro.' : unpackErr(e); }
   }
   /** Rechnungs-Datei aus dem Chat: übernimmt neue Rechnungen samt Baustellen, Kunden und Original-PDFs (nichts wird überschrieben). */

@@ -25,5 +25,10 @@ const fs = require('fs'), os = require('os');
   await page.goto(APP + '#belege'); await page.click('#belegeList .row .main'); await page.waitForSelector('.geladen-note');
   await page.click('[data-act="save"]'); await page.waitForTimeout(300);
   assert(!(await page.$('#belegeList .row.geladen')), 'nach dem Speichern ist der Beleg geprüft (keine Markierung)');
+  // besseres Foto nachreichen: ersetzt nur das alte Foto aus dem Chat
+  const F = JSON.parse(fs.readFileSync(tmp + '/ffh-beleg.json', 'utf8')); const r0 = F.data.belege[0], old = r0.photoId;
+  r0.altFoto = old; r0.photoId = old + 'b'; F.files[old + 'b'] = F.files[old]; delete F.files[old]; fs.writeFileSync(tmp + '/ffh-beleg2.json', JSON.stringify(F));
+  await page.setInputFiles('#belegImport', tmp + '/ffh-beleg2.json'); await page.waitForFunction(() => /Neues Foto/.test(document.querySelector('#belegImportMsg').textContent));
+  assert(await page.evaluate(id => JSON.parse(localStorage.getItem('belegbuch:belege'))[0].photoId === id, old + 'b') && await page.$$eval('#belegeList .row', r => r.length) === 1, 'neues Foto am selben Beleg, nichts doppelt');
   console.log('Fehler:', errs.join('|') || 'keine'); await b.close();
 })();

@@ -3668,6 +3668,19 @@ textarea { width: 100%; padding: 10px 12px; background: var(--surface); border: 
     { g: 'Profile & Zuschnitt', id: 'sockel', text: 'Fliesensockel anbringen', unit: 'lfm', basis: 'sockel', min: 5, max: 15 },
     { g: 'Profile & Zuschnitt', id: 'silikon', text: 'Silikonfugen ziehen', unit: 'lfm', basis: 'silikon', min: 3, max: 10 },
     { g: 'Profile & Zuschnitt', id: 'profil', text: 'Abschluss- / Eckschutzprofil (Fliesenschiene) setzen', unit: 'lfm', basis: '', min: 5, max: 10 },
+    { g: 'Edelstahlschienen & Ecken', id: 'quadec', text: 'Edelstahl-Abschlussprofil Schlüter-QUADEC (eckig) setzen', unit: 'lfm', basis: '', min: 6, max: 12 },
+    { g: 'Edelstahlschienen & Ecken', id: 'quadec-aussen', text: 'QUADEC-Außenecke setzen', unit: 'Stk', basis: '', min: 3, max: 8, est: true },
+    { g: 'Edelstahlschienen & Ecken', id: 'quadec-innen', text: 'QUADEC-Innenecke setzen', unit: 'Stk', basis: '', min: 3, max: 8, est: true },
+    { g: 'Edelstahlschienen & Ecken', id: 'quadec-kappe', text: 'QUADEC-Endkappe setzen', unit: 'Stk', basis: '', min: 2, max: 6, est: true },
+    { g: 'Edelstahlschienen & Ecken', id: 'rondec', text: 'Edelstahl-Abschlussprofil Schlüter-RONDEC (abgerundet) setzen', unit: 'lfm', basis: '', min: 6, max: 12 },
+    { g: 'Edelstahlschienen & Ecken', id: 'rondec-aussen', text: 'RONDEC-Außenecke setzen', unit: 'Stk', basis: '', min: 3, max: 8, est: true },
+    { g: 'Edelstahlschienen & Ecken', id: 'rondec-innen', text: 'RONDEC-Innenecke setzen', unit: 'Stk', basis: '', min: 3, max: 8, est: true },
+    { g: 'Edelstahlschienen & Ecken', id: 'rondec-kappe', text: 'RONDEC-Endkappe setzen', unit: 'Stk', basis: '', min: 2, max: 6, est: true },
+    { g: 'Edelstahlschienen & Ecken', id: 'jolly', text: 'Abschlussprofil Schlüter-JOLLY setzen', unit: 'lfm', basis: '', min: 5, max: 10 },
+    { g: 'Edelstahlschienen & Ecken', id: 'jolly-ecke', text: 'JOLLY-Ecke (außen/innen) setzen', unit: 'Stk', basis: '', min: 2, max: 6, est: true },
+    { g: 'Edelstahlschienen & Ecken', id: 'schiene', text: 'Bodenabschlussprofil Schlüter-SCHIENE setzen', unit: 'lfm', basis: '', min: 5, max: 10 },
+    { g: 'Edelstahlschienen & Ecken', id: 'reno', text: 'Übergangsprofil Schlüter-RENO setzen', unit: 'lfm', basis: '', min: 6, max: 12, est: true },
+    { g: 'Edelstahlschienen & Ecken', id: 'dilex', text: 'Bewegungs-/Eckprofil Schlüter-DILEX setzen', unit: 'lfm', basis: '', min: 6, max: 12, est: true },
     { g: 'Profile & Zuschnitt', id: 'gehrung', text: 'Gehrungsschnitt an Außenecken (statt Profil)', unit: 'lfm', basis: '', min: 10, max: 20 },
     { g: 'Profile & Zuschnitt', id: 'bohrung', text: 'Bohrung / Aussparung in Fliese (z. B. Armatur, Rohr)', unit: 'Stk', basis: '', min: 8, max: 20 },
     { g: 'Dusche & Bad', id: 'bodenablauf', text: 'Bodenablauf setzen und an die Abdichtung anschließen (ohne Material)', unit: 'Stk', basis: '', min: 60, max: 150, est: true },
@@ -3700,7 +3713,10 @@ textarea { width: 100%; padding: 10px 12px; background: var(--surface); border: 
     ['k-abd-boden', 'Abdichtung Boden', 'm²', 'abdichtung'], ['k-abd-wand', 'Abdichtung Wand', 'm²', 'abdichtung'], ['k-dichtband', 'Dichtband', 'lfm', 'dichtband'],
     ['k-ecke-innen', 'Dichtecke innen', 'Stk', 'dichtecke-innen'], ['k-ecke-aussen', 'Dichtecke außen', 'Stk', 'dichtecke-aussen'],
     ['k-mans-wand', 'Manschette Wand', 'Stk', 'manschette-wand'], ['k-mans-boden', 'Manschette Boden', 'Stk', 'manschette-boden'],
-    ['k-profil', 'Fliesenschiene / Profil', 'lfm', 'profil'], ['k-gehrung', 'Gehrung', 'lfm', 'gehrung'], ['k-bohrung', 'Bohrungen', 'Stk', 'bohrung'],
+    ['k-profil', 'Fliesenschiene / Profil', 'lfm', 'profil'],
+    ['k-quadec', 'Quadec-Schiene', 'lfm', 'quadec'], ['k-quadec-aussen', 'Quadec-Außenecke', 'Stk', 'quadec-aussen'], ['k-quadec-innen', 'Quadec-Innenecke', 'Stk', 'quadec-innen'], ['k-quadec-kappe', 'Quadec-Endkappe', 'Stk', 'quadec-kappe'],
+    ['k-rondec', 'Rondec-Schiene', 'lfm', 'rondec'], ['k-rondec-aussen', 'Rondec-Außenecke', 'Stk', 'rondec-aussen'], ['k-rondec-innen', 'Rondec-Innenecke', 'Stk', 'rondec-innen'], ['k-rondec-kappe', 'Rondec-Endkappe', 'Stk', 'rondec-kappe'],
+    ['k-jolly', 'Jolly-Schiene', 'lfm', 'jolly'], ['k-jolly-ecke', 'Jolly-Ecke', 'Stk', 'jolly-ecke'], ['k-schiene', 'Bodenschiene (Schiene)', 'lfm', 'schiene'], ['k-reno', 'Übergangsprofil (Reno)', 'lfm', 'reno'], ['k-dilex', 'Dilex-Profil', 'lfm', 'dilex'], ['k-gehrung', 'Gehrung', 'lfm', 'gehrung'], ['k-bohrung', 'Bohrungen', 'Stk', 'bohrung'],
     ['k-treppe', 'Treppenstufen', 'lfm', 'treppe'], ['k-fensterbank', 'Fensterbank / Laibung', 'lfm', 'fensterbank'], ['k-bordure', 'Bordüre', 'lfm', 'bordure'],
     ['k-bodenablauf', 'Bodenablauf', 'Stk', 'bodenablauf'], ['k-duschrinne', 'Duschrinne', 'Stk', 'duschrinne']
   ];
@@ -3727,6 +3743,9 @@ textarea { width: 100%; padding: 10px 12px; background: var(--surface); border: 
   /** Passende Leistung aus der Preisliste zu einem eigenen Bereich (für das Angebot). */
   function amGuessKat(name) {
     var n = String(name || '').toLowerCase();
+    var pr = (n.match(/quadec|rondec|jolly/) || [''])[0];
+    if (pr) return /au(ß|ss)en/.test(n) ? pr + '-aussen' : /innen/.test(n) && pr !== 'jolly' ? pr + '-innen' : /kappe|ende/.test(n) && pr !== 'jolly' ? pr + '-kappe' : /ecke/.test(n) ? (pr === 'jolly' ? 'jolly-ecke' : pr + '-aussen') : pr;
+    if (/\breno\b/.test(n)) return 'reno'; if (/dilex/.test(n)) return 'dilex';
     return /innenecke|ecke innen/.test(n) ? 'dichtecke-innen' : /au(ß|ss)enecke|ecke au(ß|ss)en/.test(n) ? 'dichtecke-aussen' : /manschette/.test(n) ? (/boden|ablauf/.test(n) ? 'manschette-boden' : 'manschette-wand') :
       /dichtband/.test(n) ? 'dichtband' : /abdicht/.test(n) ? 'abdichtung' : /entkopp/.test(n) ? 'entkopplung' : /^grundier/.test(n) ? 'grundierung' : /spachtel|grundier|untergrund/.test(n) ? 'untergrund' :
       /ausgleich/.test(n) ? 'ausgleich' : /entfern|abbruch|abriss|abschlag/.test(n) ? 'abbruch' : /schiene|profil/.test(n) ? 'profil' : /gehrung|jolly/.test(n) ? 'gehrung' : /bohr|aussparung/.test(n) ? 'bohrung' :
@@ -4251,6 +4270,9 @@ textarea { width: 100%; padding: 10px 12px; background: var(--surface); border: 
   var MAT_DEF = { kleber: 3.5, fuge: 0.5, grund: 0.15, abd: 1.2, sil: 10 };
   function matSet() { var m = setting('material'), o = {}; Object.keys(MAT_DEF).forEach(function (k) { o[k] = Number(m[k]) > 0 ? Number(m[k]) : MAT_DEF[k]; }); return o; }
   /** Materialliste: [{label, qty, unit, pack, packs}] */
+  var PROF_MAT = [['k-quadec', 'Schlüter-QUADEC Edelstahl', 'lfm'], ['k-quadec-aussen', 'QUADEC-Außenecken', 'Stk'], ['k-quadec-innen', 'QUADEC-Innenecken', 'Stk'], ['k-quadec-kappe', 'QUADEC-Endkappen', 'Stk'],
+    ['k-rondec', 'Schlüter-RONDEC Edelstahl', 'lfm'], ['k-rondec-aussen', 'RONDEC-Außenecken', 'Stk'], ['k-rondec-innen', 'RONDEC-Innenecken', 'Stk'], ['k-rondec-kappe', 'RONDEC-Endkappen', 'Stk'],
+    ['k-jolly', 'Schlüter-JOLLY', 'lfm'], ['k-jolly-ecke', 'JOLLY-Ecken', 'Stk'], ['k-schiene', 'Schlüter-SCHIENE', 'lfm'], ['k-reno', 'Schlüter-RENO Übergangsprofil', 'lfm'], ['k-dilex', 'Schlüter-DILEX', 'lfm']];
   function matList(t, waste, abd) {
     var f = matSet(), w = 1 + (waste || 0) / 100, L = [];
     function add(label, qty, unit, pack, packUnit) { if (qty > 0) L.push({ label: label, qty: r2(qty), unit: unit, pack: pack ? pack + ' ' + packUnit : '', packs: pack ? Math.ceil(qty / pack - 1e-9) : null }); }
@@ -4262,6 +4284,8 @@ textarea { width: 100%; padding: 10px 12px; background: var(--surface); border: 
     add('Grundierung (' + fmtQ(f.grund) + ' l/m²)', t.flaeche * f.grund, 'l', 5, 'l Kanister');
     add('Abdichtung (' + fmtQ(f.abd) + ' kg/m²)', (abd || 0) * f.abd, 'kg', 7, 'kg Eimer');
     if (t.silikon > 0) L.push({ label: 'Silikon (' + fmtQ(f.sil) + ' lfm je Kartusche)', qty: r2(t.silikon), unit: 'lfm', pack: '310 ml Kartusche', packs: Math.ceil(t.silikon / f.sil - 1e-9) });
+    // Schienen in Stangen à 2,50 m (+5 % für Gehrung/Zuschnitt), Ecken und Kappen als Stück
+    PROF_MAT.forEach(function (p) { var q = t[p[0]] || 0; if (!(q > 0)) return; if (p[2] === 'lfm') L.push({ label: p[1] + ' (Höhe passend zur Fliesenstärke)', qty: r2(q), unit: 'lfm', pack: '2,50 m Stange', packs: Math.ceil(q * 1.05 / 2.5 - 1e-9) }); else L.push({ label: p[1], qty: q, unit: 'Stk', pack: '', packs: null }); });
     return L;
   }
   function matHtml() {
@@ -4269,7 +4293,7 @@ textarea { width: 100%; padding: 10px 12px; background: var(--surface); border: 
     var L = matList(t, w, amAbdArea());
     if (!L.length) return '<p class="hint">Trage Maße ein, dann berechnet die App den Materialbedarf.</p>';
     return '<table class="nk"><tbody>' + L.map(function (x) { return '<tr><td>' + esc(x.label) + '</td><td class="num"><b>' + (x.packs != null ? x.packs + ' × ' + esc(x.pack) : fmtQ(x.qty) + ' ' + x.unit) + '</b>' + (x.packs != null ? '<div class="hint" style="margin:0">' + fmtQ(x.qty) + ' ' + x.unit + '</div>' : '') + '</td></tr>'; }).join('') + '</tbody></table>' +
-      '<p class="hint" style="margin:6px 0 0">Richtwerte. Herstellerangaben auf dem Gebinde gehen vor; die Verbrauchswerte änderst du unter „Firma und Preise“. Dichtband, Ecken und Schienen nach Bedarf.</p>';
+      '<p class="hint" style="margin:6px 0 0">Richtwerte. Herstellerangaben auf dem Gebinde gehen vor; die Verbrauchswerte änderst du unter „Firma und Preise“. Schienen in Stangen à 2,50 m (+5 % Zuschnitt). Dichtband nach Bedarf.</p>';
   }
   function matText() {
     var a = amSite(), t = amTot(draft.rows), w = parseNum(String(draft.waste)); if (isNaN(w)) w = 0;

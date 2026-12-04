@@ -15,13 +15,13 @@ const { chromium } = require('playwright');
     if (!(await page.$('#p-' + id))) assert(false, 'Position fehlt: ' + id);
   assert(true, '15 neue Positionen mit Preisfeldern');
   const est = await page.$$eval('.prow', e => e.filter(x => /Schätzwert/.test(x.textContent)).map(x => x.querySelector('.ptext div').textContent));
-  assert(est.length === 8 && est.some(t => /Innenecke/.test(t)) && !est.some(t => /Dichtband in Ecken/.test(t)), 'Schätzwerte markiert: ' + est.length);
+  assert(est.length === 17 && est.some(t => /Innenecke/.test(t)) && !est.some(t => /Dichtband in Ecken/.test(t)), 'Schätzwerte markiert: ' + est.length);
   await page.fill('#p-dichtecke-innen', '8,50'); await page.click('[data-act="set-save"]'); await page.waitForSelector('#sheet', { state: 'hidden' });
   // Angebot: Auswahl gruppiert
   await page.click('#backBtn').catch(() => {}); await page.click('.mtile[data-tab="rechnungen"]'); await page.click('#v-rechnungen .seg [data-tab="angebote"]'); await page.click('#fab');
   await page.fill('#a-name', 'Test'); await page.click('.stepnav .next');
   const og = await page.$$eval('#angAdd optgroup', e => e.map(x => x.label + ':' + x.children.length));
-  assert(og.length === 7 && /Abdichtung:6/.test(og.join(' ')), 'Angebot: Preisliste mit Gruppen ' + og.join(' '));
+  assert(og.length === 8 && /Edelstahlschienen & Ecken:13/.test(og.join(' ')) && /Abdichtung:6/.test(og.join(' ')), 'Angebot: Preisliste mit Gruppen ' + og.join(' '));
   await page.selectOption('#angAdd', 'dichtecke-innen');
   assert(await page.inputValue('#angBody .pos[data-i="0"] [data-pf="price"]') === '8,50' && await page.inputValue('#angBody .pos[data-i="0"] [data-pf="unit"]') === 'Stk', 'eigener Preis für Dichtband-Innenecke');
   await page.click('[data-act="cancel"]');

@@ -1,0 +1,32 @@
+// Aufmaß: Edelstahlschienen (Quadec, Rondec, Jolly …) in lfm und passende Ecken/Kappen in Stück;
+// Materialbedarf in Stangen à 2,50 m, Angebot mit Preislisten-Text.
+const APP = 'file://' + require('path').resolve(__dirname, '../index.html');
+const { chromium } = require('playwright');
+(async () => {
+  const b = await chromium.launch(); const page = await (await b.newContext({ viewport: { width: 400, height: 860 } })).newPage();
+  const errs = []; page.on('pageerror', e => errs.push(e.message));
+  await page.route('**/*', r => /^(file|blob):/.test(r.request().url()) ? r.continue() : r.abort());
+  const assert = (ok, msg) => { console.log((ok ? 'ok   ' : 'FALSCH ') + msg); if (!ok) process.exitCode = 1; };
+  await page.goto(APP); await page.waitForSelector('.mtile');
+  await page.evaluate(() => { localStorage.setItem('belegbuch:auftraege', JSON.stringify([{ id: 'b1', kind: 'kunde', title: 'Bad Meinke', party: 'Siccum', ckind: 'firma', status: 'Beauftragt', amount: 0, _t: 1 }])); });
+  await page.reload(); await page.waitForSelector('.mtile'); await page.click('.mtile[data-tab="auftraege"]');
+  await page.click('#auftraegeList [data-act="aufmass"]'); await page.waitForSelector('#amBody .pos');
+  const f = (i, k, v) => page.fill(`#amBody .pos[data-i="${i}"] [data-f="${k}"]`, v);
+  const grp = await page.$$eval('#amBody .pos[data-i="0"] [data-f="type"] optgroup', e => e.map(x => x.label + ':' + x.children.length));
+  assert(grp.includes('Edelstahlschienen & Ecken:13'), 'eigene Gruppe „Edelstahlschienen & Ecken“: ' + grp.join(' '));
+  await f(0, 'room', 'Bad'); await f(0, 'l', '2'); await f(0, 'b', '2');
+  const add = async (i, type) => { await page.click('[data-act="am-add"]'); await page.selectOption(`#amBody .pos[data-i="${i}"] [data-f="type"]`, type); };
+  await add(1, 'k-quadec'); await f(1, 'l', '2,4+2,4+1,2');
+  await add(2, 'k-quadec-aussen'); assert(await page.isHidden('#amBody .pos[data-i="2"] [data-f="l"]'), 'Quadec-Außenecke: nur Anzahl'); await f(2, 'n', '2');
+  await add(3, 'k-quadec-kappe'); await f(3, 'n', '2');
+  await add(4, 'k-rondec'); await f(4, 'l', '1,2');
+  const room = (await page.textContent('.amroom')).replace(/\s+/g, ' ');
+  assert(/Quadec-Schiene 6 lfm · Quadec-Außenecke 2 Stk · Quadec-Endkappe 2 Stk · Rondec-Schiene 1,2 lfm/.test(room), 'Summe je Raum: ' + room);
+  const mat = (await page.textContent('#amMat, .ammat, details:has-text("Material")').catch(() => '')) || await page.textContent('#sheet');
+  assert(/Schlüter-QUADEC Edelstahl[^]*3 × 2,50 m Stange/.test(mat) && /QUADEC-Außenecken[^]*2 Stk/.test(mat) && /RONDEC Edelstahl[^]*1 × 2,50 m Stange/.test(mat), 'Materialbedarf in Stangen und Stück');
+  await page.click('[data-act="am-save"]'); await page.waitForSelector('#sheet', { state: 'hidden' });
+  await page.click('#auftraegeList [data-act="angebot"]'); await page.waitForSelector('.ampanel');
+  const txt = (await page.$$eval('#angBody .pos', e => e.map(x => x.querySelector('textarea').value + ' = ' + x.querySelector('[data-pf="qty"]').value + ' ' + x.querySelector('[data-pf="unit"]').value))).join(' | ');
+  assert(/Schlüter-QUADEC \(eckig\) setzen = 6 lfm/.test(txt) && /QUADEC-Außenecke setzen = 2 Stk/.test(txt) && /QUADEC-Endkappe setzen = 2 Stk/.test(txt) && /RONDEC \(abgerundet\) setzen = 1,2 lfm/.test(txt), 'Angebot: ' + txt);
+  console.log('Fehler:', errs.join('|') || 'keine'); await b.close();
+})();

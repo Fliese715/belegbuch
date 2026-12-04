@@ -150,6 +150,7 @@ App öffnen: https://fliese715.github.io/belegbuch/
 - **Baustellen-Datei von Claude:** dieselbe Ladefunktion übernimmt auch Notizen und PDFs (Bestellungen) zur Baustelle, nichts doppelt.
 - **Material je Baustelle/Bestellung:** eigenes Feld (eine Zeile je Position), auf der Karte sichtbar mit Abhaken „besorgt“; „Als Bestellung anlegen“ aus dem Aufmaß füllt die Liste statt der Notiz.
 - **Rechnungen „Nur offene“:** Haken blendet bezahlte und stornierte aus (Entwürfe und gestellte bleiben); das Gerät merkt sich die Wahl.
+- **Edelstahlschienen im Aufmaß:** Quadec, Rondec, Jolly, Schiene, Reno, Dilex (lfm) und Quadec-/Rondec-Außenecken, -Innenecken, -Endkappen, Jolly-Ecken (Stk); Preisliste, Angebot/Rechnung und Materialbedarf (Stangen à 2,50 m).
   (Feld `geladen`), bis sie gespeichert werden; Hinweis in „Termine & Erledigen“; kein Doppel bei gleicher ID.
 - **Aufmaß → Rechnung:** Knopf „In Rechnung übernehmen“ im Aufmaß: offener Rechnungsentwurf bekommt die Mengen,
   sonst neue Rechnung (Preise aus dem Angebot der Baustelle, sonst Preisliste).

@@ -1980,7 +1980,7 @@ textarea { width: 100%; padding: 10px 12px; background: var(--surface); border: 
         }
         if (ex && d.altFoto && d.photoId && ex.photoId === d.altFoto && mode === 'local') { await patch('belege', ex.id, { photoId: d.photoId, photoKind: d.photoKind || 'pdf' }); foto.push(d); continue; }
         if (ex) { da.push(d); continue; }
-        var o = Object.assign({}, d, { geladen: today(), _t: Date.now() }); delete o.id; delete o.altFoto;
+        var o = Object.assign({}, d, { geladen: today(), _t: Date.now() }); delete o.id; delete o.altFoto; delete o.aendern; delete o.wenn;
         if (mode !== 'local' && o.photoId) {
           var fx = files[o.photoId]; delete o.photoId;
           if (fx && fx.b64 && ASSETS) { try { o.photoId = await storeFile(new Blob([unb64(fx.b64)], { type: fx.type || 'image/jpeg' }), fx.name || ''); } catch (e2) { delete o.photoKind; } } else delete o.photoKind;

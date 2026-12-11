@@ -44,5 +44,14 @@ const fs = require('fs'), os = require('os');
   assert(a3.amount === 1900 && a3.material.map(m => m.t + (m.ok ? '✓' : '')).join(',') === 'Silikon✓,Fliesenkleber' && !a3.aendern, 'Änderung: Preis, Material raus/dazu, Abgehaktes bleibt: ' + JSON.stringify(a3.material));
   await page.setInputFiles('#reImport', tmp + '/b3.json'); await page.waitForTimeout(400);
   assert((await page.evaluate(() => JSON.parse(localStorage.getItem('belegbuch:auftraege'))[0].material.length)) === 2, 'nochmal laden: nichts doppelt');
+  // Baustellenfotos per Datei anhängen; Vorschau auf der Karte, nichts doppelt
+  const JPG = '/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAAMCAgICAgMCAgIDAwMDBAYEBAQEBAgGBgUGCQgKCgkICQkKDA8MCgsOCwkJDRENDg8QEBEQCgwSExIQEw8QEBD/yQALCAABAAEBAREA/8wABgAQEAX/2gAIAQEAAD8A0s8g/9k=';
+  const F4 = { app: 'belegbuch', v: 1, data: { auftraege: [{ id: 'aM', nurKm: true, fotosDazu: [{ id: 'fp1', kind: 'vorher', note: 'Bad vorher', date: '2026-12-11' }] }] }, files: { fp1: { type: 'image/jpeg', name: 'p1.jpg', b64: JPG } } };
+  fs.writeFileSync(tmp + '/f4.json', JSON.stringify(F4));
+  await page.setInputFiles('#reImport', tmp + '/f4.json'); await page.waitForFunction(() => /Baustellenfoto angehängt/.test(document.querySelector('#reImportMsg').textContent));
+  await page.setInputFiles('#reImport', tmp + '/f4.json'); await page.waitForTimeout(500);
+  assert((await page.evaluate(() => JSON.parse(localStorage.getItem('belegbuch:auftraege'))[0].photos.length)) === 1, 'Foto angehängt, zweimal laden: nicht doppelt');
+  await page.goto(APP); await page.reload(); await page.waitForSelector('.mtile'); await page.click('.mtile[data-tab="auftraege"]');
+  assert((await page.$$('#auftraegeList .pthumb')).length === 1, 'Vorschaubild auf der Karte der Baustelle');
   console.log('Fehler:', errs.join('|') || 'keine'); await b.close();
 })();
